@@ -118,8 +118,8 @@ def generate_transforms(
 
 
 def main():
-    # TODO: why images in nerfstudio are low res
-    # TODO: make startin and ending frames fit to poinrt cloud file to see if they fully align
+    # TODO: use only the 3d points in the frame range by filtering ply file
+    # TODO: extract right images extrinsics (using intrinsics)
 
     intrinsics = load_intrinsics(CALIBRATION_FILE)
     poses = load_poses(POSES_FILE)
