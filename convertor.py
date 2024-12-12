@@ -4,8 +4,7 @@ from collections import defaultdict
 
 import numpy as np
 
-# Paths to your KITTI-360 dataset folders
-DATASET_ROOT = "./"
+DATASET_ROOT = "./kitti-data"
 LEFT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_00/data_rect")
 RIGHT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_01/data_rect")
 POSES_FILE = os.path.join(DATASET_ROOT, "data_poses/2013_05_28_drive_0009_sync/cam0_to_world.txt")
@@ -13,10 +12,12 @@ CALIBRATION_FILE = os.path.join(DATASET_ROOT, "calibration/perspective.txt")
 POINT_CLOUD_FILE = os.path.join(
     DATASET_ROOT, "data_3d_semantics/train/2013_05_28_drive_0009_sync/static/0000000002_0000000292.ply"
 )
+OUTPUT_FILE = "./transforms.json"
 
 STARTING_FRAME = 980
 ENDING_FRAME = 1058
 AABB_SCALE = 16
+
 
 def load_intrinsics(calibration_file: str) -> dict[str, dict[str, float]]:
     intrinsics = defaultdict(dict)
@@ -117,18 +118,13 @@ def generate_transforms(
 
 
 def main():
-    output_file = os.path.join(DATASET_ROOT, "transforms.json")
-
-    print("Loading intrinsics...")
     intrinsics = load_intrinsics(CALIBRATION_FILE)
-
-    print("Loading poses...")
     poses = load_poses(POSES_FILE)
+    generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, POINT_CLOUD_FILE, OUTPUT_FILE)
 
-    print("Generating transforms.json...")
-    generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, POINT_CLOUD_FILE, output_file)
-
-    print(f"Transforms.json generated at {output_file}")
+    print(f"Transforms.json generated at {OUTPUT_FILE}\n")
+    print("Next you will need to run the following command:")
+    print(f"ns-train splatfacto --data {os.path.dirname(OUTPUT_FILE)}")
 
 
 if __name__ == "__main__":
