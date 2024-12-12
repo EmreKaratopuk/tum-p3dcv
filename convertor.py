@@ -1,0 +1,135 @@
+import json
+import os
+from collections import defaultdict
+
+import numpy as np
+
+# Paths to your KITTI-360 dataset folders
+DATASET_ROOT = "./"
+LEFT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_00/data_rect")
+RIGHT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_01/data_rect")
+POSES_FILE = os.path.join(DATASET_ROOT, "data_poses/2013_05_28_drive_0009_sync/cam0_to_world.txt")
+CALIBRATION_FILE = os.path.join(DATASET_ROOT, "calibration/perspective.txt")
+POINT_CLOUD_FILE = os.path.join(
+    DATASET_ROOT, "data_3d_semantics/train/2013_05_28_drive_0009_sync/static/0000000002_0000000292.ply"
+)
+
+STARTING_FRAME = 980
+ENDING_FRAME = 1058
+AABB_SCALE = 16
+
+def load_intrinsics(calibration_file: str) -> dict[str, dict[str, float]]:
+    intrinsics = defaultdict(dict)
+    with open(calibration_file, "r") as f:
+        for line in f:
+            if line.startswith("P_rect_00"):
+                values = [float(x) for x in line.split()[1:]]
+                intrinsics["left"].update(
+                    {
+                        "fl_x": values[0],
+                        "fl_y": values[5],
+                        "cx": values[2],
+                        "cy": values[6],
+                    }
+                )
+            if line.startswith("P_rect_01"):
+                values = [float(x) for x in line.split()[1:]]
+                intrinsics["right"].update(
+                    {
+                        "fl_x": values[0],
+                        "fl_y": values[5],
+                        "cx": values[2],
+                        "cy": values[6],
+                    }
+                )
+            if line.startswith("S_rect_00"):
+                values = [float(x) for x in line.split()[1:]]
+                intrinsics["left"].update(
+                    {
+                        "w": values[0],
+                        "h": values[1],
+                    }
+                )
+            if line.startswith("S_rect_01"):
+                values = [float(x) for x in line.split()[1:]]
+                intrinsics["right"].update(
+                    {
+                        "w": values[0],
+                        "h": values[1],
+                    }
+                )
+    return dict(intrinsics)
+
+
+def load_poses(poses_file: str) -> dict[int, list[list[float]]]:
+    poses = {}
+    with open(poses_file, "r") as f:
+        for line in f:
+            parts = line.strip().split()
+            frame_id = int(parts[0])
+            matrix = np.array([float(x) for x in parts[1:]]).reshape(4, 4)
+            poses[frame_id] = matrix.tolist()
+    return poses
+
+
+# Generate transforms.json
+def generate_transforms(
+    left_images_dir: str,
+    right_images_dir: str,
+    intrinsics: dict[str, dict[str, float]],
+    poses: dict[int, list[list[float]]],
+    point_cloud_file: str,
+    output_file: str,
+) -> None:
+    frames = []
+    left_image_files = sorted(os.listdir(left_images_dir))
+    right_image_files = sorted(os.listdir(right_images_dir))
+
+    for image_file in left_image_files:
+        frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
+        if STARTING_FRAME <= frame_id <= ENDING_FRAME and frame_id in poses:
+            frame_data = {
+                "file_path": os.path.join(left_images_dir, image_file),
+                "transform_matrix": poses[frame_id],
+                **intrinsics["left"],
+            }
+            frames.append(frame_data)
+
+    for image_file in right_image_files:
+        frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
+        if STARTING_FRAME <= frame_id <= ENDING_FRAME and frame_id in poses:
+            frame_data = {
+                "file_path": os.path.join(right_images_dir, image_file),
+                "transform_matrix": poses[frame_id],
+                **intrinsics["right"],
+            }
+            frames.append(frame_data)
+
+    data = {
+        "camera_model": "OPENCV",
+        "aabb_scale": AABB_SCALE,
+        "frames": frames,
+        "ply_file_path": point_cloud_file,
+    }
+
+    with open(output_file, "w") as f:
+        json.dump(data, f, indent=4)
+
+
+def main():
+    output_file = os.path.join(DATASET_ROOT, "transforms.json")
+
+    print("Loading intrinsics...")
+    intrinsics = load_intrinsics(CALIBRATION_FILE)
+
+    print("Loading poses...")
+    poses = load_poses(POSES_FILE)
+
+    print("Generating transforms.json...")
+    generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, POINT_CLOUD_FILE, output_file)
+
+    print(f"Transforms.json generated at {output_file}")
+
+
+if __name__ == "__main__":
+    main()
