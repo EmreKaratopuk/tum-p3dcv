@@ -33,7 +33,7 @@ wget https://s3.eu-central-1.amazonaws.com/avg-projects/KITTI-360/384509ed5413cc
 wget https://s3.eu-central-1.amazonaws.com/avg-projects/KITTI-360/89a6bae3c8a6f789e12de4807fc1e8fdcf182cf4/data_poses.zip
 
 unzip calibration.zip
-unzip data_poses.zip
+unzip -d data_poses data_poses.zip
 
 rm calibration.zip
 rm data_poses.zip
