@@ -114,7 +114,6 @@ def adjust_transform_with_intrinsics(transform_matrix, tx):
     return adjusted_matrix.tolist()
 
 
-# Generate transforms.json
 def generate_transforms(
     left_images_dir: str,
     right_images_dir: str,
