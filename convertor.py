@@ -110,6 +110,10 @@ def generate_transforms(
                 "file_path": os.path.join(left_images_dir, image_file),
                 "transform_matrix": poses[frame_id],
                 **intrinsics["left"],
+                "k1": 0.0,
+                "k2": 0.0,
+                "p1": 0.0,
+                "p2": 0.0,
             }
             frames.append(frame_data)
 
@@ -121,6 +125,10 @@ def generate_transforms(
                 "file_path": os.path.join(right_images_dir, image_file),
                 "transform_matrix": adjusted_transform,
                 **intrinsics["right"],
+                "k1": 0.0,
+                "k2": 0.0,
+                "p1": 0.0,
+                "p2": 0.0,
             }
             frames.append(frame_data)
 
