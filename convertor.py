@@ -145,7 +145,7 @@ def generate_transforms(
         frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
         if STARTING_FRAME <= frame_id <= ENDING_FRAME and frame_id in poses:
             adjusted_transform = adjust_transform_with_intrinsics(poses[frame_id], intrinsics["right"].get("tx", 0))
-            adjusted_transform = mirror_camera_origin(poses[frame_id])
+            adjusted_transform = mirror_camera_origin(adjusted_transform)
             frame_data = {
                 "file_path": os.path.join(right_images_dir, image_file),
                 "transform_matrix": adjusted_transform,
@@ -169,6 +169,8 @@ def generate_transforms(
 
 
 def main():
+    # TODO: cameras tend to look on left which is not correct
+
     intrinsics = load_intrinsics(CALIBRATION_FILE)
     poses = load_poses(POSES_FILE)
     generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, POINT_CLOUD_FILE, OUTPUT_FILE)
