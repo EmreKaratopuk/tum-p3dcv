@@ -74,6 +74,30 @@ def load_poses(poses_file: str) -> dict[int, list[list[float]]]:
     return poses
 
 
+def mirror_camera_origin(transform_matrix):
+    """
+    Mirrors the camera origin by rotating 180 degrees around the Y-axis without changing translation.
+
+    Args:
+        transform_matrix (list[list[float]]): Original 4x4 transform matrix.
+
+    Returns:
+        list[list[float]]: Transformed 4x4 matrix.
+    """
+    mirror_y = np.array(
+        [
+            [-1, 0, 0],  # Mirror X-axis
+            [0, 1, 0],  # Keep Y-axis
+            [0, 0, -1],  # Mirror Z-axis
+        ]
+    )
+    rotation_only = np.dot(mirror_y, np.array(transform_matrix)[:3, :3])
+    new_transform = np.eye(4)
+    new_transform[:3, :3] = rotation_only
+    new_transform[:3, 3] = np.array(transform_matrix)[:3, 3]  # Keep translation unchanged
+    return new_transform.tolist()
+
+
 def adjust_transform_with_intrinsics(transform_matrix, tx):
     """
     Adjusts the camera extrinsics to account for the translation in the x direction.
@@ -106,9 +130,10 @@ def generate_transforms(
     for image_file in left_image_files:
         frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
         if STARTING_FRAME <= frame_id <= ENDING_FRAME and frame_id in poses:
+            adjusted_transform = mirror_camera_origin(poses[frame_id])
             frame_data = {
                 "file_path": os.path.join(left_images_dir, image_file),
-                "transform_matrix": poses[frame_id],
+                "transform_matrix": adjusted_transform,
                 **intrinsics["left"],
                 "k1": 0.0,
                 "k2": 0.0,
@@ -121,6 +146,7 @@ def generate_transforms(
         frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
         if STARTING_FRAME <= frame_id <= ENDING_FRAME and frame_id in poses:
             adjusted_transform = adjust_transform_with_intrinsics(poses[frame_id], intrinsics["right"].get("tx", 0))
+            adjusted_transform = mirror_camera_origin(poses[frame_id])
             frame_data = {
                 "file_path": os.path.join(right_images_dir, image_file),
                 "transform_matrix": adjusted_transform,
@@ -144,8 +170,6 @@ def generate_transforms(
 
 
 def main():
-    # TODO: use only the 3d points in the frame range by filtering ply file
-
     intrinsics = load_intrinsics(CALIBRATION_FILE)
     poses = load_poses(POSES_FILE)
     generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, POINT_CLOUD_FILE, OUTPUT_FILE)
