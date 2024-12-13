@@ -41,6 +41,7 @@ def load_intrinsics(calibration_file: str) -> dict[str, dict[str, float]]:
                         "fl_y": values[5],
                         "cx": values[2],
                         "cy": values[6],
+                        "tx": values[3] / values[0],  # Translation in x direction (normalized by focal length)
                     }
                 )
             if line.startswith("S_rect_00"):
@@ -73,6 +74,22 @@ def load_poses(poses_file: str) -> dict[int, list[list[float]]]:
     return poses
 
 
+def adjust_transform_with_intrinsics(transform_matrix, tx):
+    """
+    Adjusts the camera extrinsics to account for the translation in the x direction.
+
+    Args:
+        transform_matrix (list[list[float]]): Original 4x4 transform matrix.
+        tx (float): Translation in the x direction (normalized by focal length).
+
+    Returns:
+        list[list[float]]: Adjusted 4x4 transform matrix.
+    """
+    adjusted_matrix = np.array(transform_matrix)
+    adjusted_matrix[0, 3] += tx  # Apply translation in the x direction
+    return adjusted_matrix.tolist()
+
+
 # Generate transforms.json
 def generate_transforms(
     left_images_dir: str,
@@ -99,9 +116,10 @@ def generate_transforms(
     for image_file in right_image_files:
         frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
         if STARTING_FRAME <= frame_id <= ENDING_FRAME and frame_id in poses:
+            adjusted_transform = adjust_transform_with_intrinsics(poses[frame_id], intrinsics["right"].get("tx", 0))
             frame_data = {
                 "file_path": os.path.join(right_images_dir, image_file),
-                "transform_matrix": poses[frame_id],
+                "transform_matrix": adjusted_transform,
                 **intrinsics["right"],
             }
             frames.append(frame_data)
@@ -119,7 +137,6 @@ def generate_transforms(
 
 def main():
     # TODO: use only the 3d points in the frame range by filtering ply file
-    # TODO: extract right images extrinsics (using intrinsics)
 
     intrinsics = load_intrinsics(CALIBRATION_FILE)
     poses = load_poses(POSES_FILE)
