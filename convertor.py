@@ -126,9 +126,15 @@ def generate_transforms(
     left_image_files = sorted(os.listdir(left_images_dir))
     right_image_files = sorted(os.listdir(right_images_dir))
 
+    processed_frames = 0
+    skipped_frames = 0
     for image_file in left_image_files:
         frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
-        if STARTING_FRAME <= frame_id <= ENDING_FRAME and frame_id in poses:
+        if STARTING_FRAME <= frame_id <= ENDING_FRAME:
+            if frame_id not in poses:
+                skipped_frames += 1
+                continue
+
             adjusted_transform = mirror_camera_origin(poses[frame_id])
             frame_data = {
                 "file_path": os.path.join(left_images_dir, image_file),
@@ -140,10 +146,15 @@ def generate_transforms(
                 "p2": 0.0,
             }
             frames.append(frame_data)
+            processed_frames += 1
 
     for image_file in right_image_files:
         frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
-        if STARTING_FRAME <= frame_id <= ENDING_FRAME and frame_id in poses:
+        if STARTING_FRAME <= frame_id <= ENDING_FRAME:
+            if frame_id not in poses:
+                skipped_frames += 1
+                continue
+
             adjusted_transform = adjust_transform_with_intrinsics(poses[frame_id], intrinsics["right"].get("tx", 0))
             adjusted_transform = mirror_camera_origin(adjusted_transform)
             frame_data = {
@@ -156,6 +167,9 @@ def generate_transforms(
                 "p2": 0.0,
             }
             frames.append(frame_data)
+            processed_frames += 1
+
+    print(f"Processed {processed_frames} frames, skipped {skipped_frames} frames due to missing poses.")
 
     data = {
         "camera_model": "OPENCV",
