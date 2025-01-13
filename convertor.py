@@ -74,9 +74,9 @@ def load_poses(poses_file: str) -> dict[int, list[list[float]]]:
     return poses
 
 
-def mirror_camera_origin(transform_matrix):
+def rotate_camera_origin(transform_matrix):
     """
-    Mirrors the camera origin by rotating 180 degrees around the Y-axis without changing translation.
+    Rotates the camera 180 degrees around the Y-axis and then around the Z-axis.
 
     Args:
         transform_matrix (list[list[float]]): Original 4x4 transform matrix.
@@ -84,17 +84,25 @@ def mirror_camera_origin(transform_matrix):
     Returns:
         list[list[float]]: Transformed 4x4 matrix.
     """
-    mirror_y = np.array(
+    rotate_180_y = np.array(
         [
-            [-1, 0, 0],  # Mirror X-axis
-            [0, 1, 0],  # Keep Y-axis
-            [0, 0, -1],  # Mirror Z-axis
-        ]
+            [-1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, -1, 0],
+            [0, 0, 0, 1],
+        ],
+        dtype=float,
     )
-    rotation_only = np.dot(mirror_y, np.array(transform_matrix)[:3, :3])
-    new_transform = np.eye(4)
-    new_transform[:3, :3] = rotation_only
-    new_transform[:3, 3] = np.array(transform_matrix)[:3, 3]  # Keep translation unchanged
+    rotate_180_z = np.array(
+        [
+            [-1, 0, 0, 0],
+            [0, -1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+        ],
+        dtype=float,
+    )
+    new_transform = np.array(transform_matrix) @ rotate_180_y @ rotate_180_z
     return new_transform.tolist()
 
 
@@ -135,7 +143,7 @@ def generate_transforms(
                 skipped_frames += 1
                 continue
 
-            adjusted_transform = mirror_camera_origin(poses[frame_id])
+            adjusted_transform = rotate_camera_origin(poses[frame_id])
             frame_data = {
                 "file_path": os.path.join(left_images_dir, image_file),
                 "transform_matrix": adjusted_transform,
@@ -183,8 +191,6 @@ def generate_transforms(
 
 
 def main():
-    # TODO: cameras tend to look on left which is not correct
-
     intrinsics = load_intrinsics(CALIBRATION_FILE)
     poses = load_poses(POSES_FILE)
     generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, POINT_CLOUD_FILE, OUTPUT_FILE)
