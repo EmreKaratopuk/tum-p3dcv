@@ -130,6 +130,8 @@ def generate_transforms(
     point_cloud_file: str,
     output_file: str,
 ) -> None:
+    # TODO: right camera images might be wrong
+
     frames = []
     left_image_files = sorted(os.listdir(left_images_dir))
     right_image_files = sorted(os.listdir(right_images_dir))
@@ -164,7 +166,7 @@ def generate_transforms(
                 continue
 
             adjusted_transform = adjust_transform_with_intrinsics(poses[frame_id], intrinsics["right"].get("tx", 0))
-            adjusted_transform = mirror_camera_origin(adjusted_transform)
+            adjusted_transform = rotate_camera_origin(adjusted_transform)
             frame_data = {
                 "file_path": os.path.join(right_images_dir, image_file),
                 "transform_matrix": adjusted_transform,
