@@ -127,14 +127,13 @@ def generate_pose_noise(rotation_noise_std=0.0002, translation_noise_std=0.0002)
     return matrix
 
 
-def calculate_transform_error(original_transform, noisy_transform):
-    """Calculate the total error between original and noisy transforms."""
-    original = np.array(original_transform)
-    noisy = np.array(noisy_transform)
+def calculate_transform_error(target_transform, current_transform):
+    target = np.array(target_transform)
+    current = np.array(current_transform)
 
     # Calculate rotation and translation errors
-    rotation_error = np.sum(np.abs(original[:3, :3] - noisy[:3, :3]))
-    translation_error = np.sum(np.abs(original[:3, 3] - noisy[:3, 3]))
+    rotation_error = np.sum(np.abs(target[:3, :3] - current[:3, :3]))
+    translation_error = np.sum(np.abs(target[:3, 3] - current[:3, 3]))
 
     return rotation_error + translation_error
 
