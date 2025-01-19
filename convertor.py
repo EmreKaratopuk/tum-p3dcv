@@ -122,6 +122,15 @@ def adjust_transform_with_intrinsics(transform_matrix, tx):
     return adjusted_matrix.tolist()
 
 
+def generate_pose_noise(rotation_noise_std=0.001, translation_noise_std=0.0001):
+    matrix = np.eye(4)
+
+    matrix[:3, :3] += np.random.normal(0, rotation_noise_std, size=(3, 3))
+    matrix[:3, 3] += np.random.normal(0, translation_noise_std, size=(3,))
+
+    return matrix
+
+
 def generate_transforms(
     left_images_dir: str,
     right_images_dir: str,
@@ -138,6 +147,7 @@ def generate_transforms(
 
     processed_frames = 0
     skipped_frames = 0
+    left_camera_indices = []  # Track indices of left camera frames
     for image_file in left_image_files:
         frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
         if STARTING_FRAME <= frame_id <= ENDING_FRAME:
@@ -156,8 +166,11 @@ def generate_transforms(
                 "p2": 0.0,
             }
             frames.append(frame_data)
+            left_camera_indices.append(processed_frames)  # Store the index of this left camera frame
             processed_frames += 1
 
+    # Generate a single noise transformation that will be applied to all right camera frames
+    right_camera_noise = generate_pose_noise()
     for image_file in right_image_files:
         frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
         if STARTING_FRAME <= frame_id <= ENDING_FRAME:
@@ -167,9 +180,13 @@ def generate_transforms(
 
             adjusted_transform = adjust_transform_with_intrinsics(poses[frame_id], intrinsics["right"].get("tx", 0))
             adjusted_transform = rotate_camera_origin(adjusted_transform)
+
+            # Apply the same noise transformation to all right camera frames
+            noisy_transform = right_camera_noise @ np.array(adjusted_transform)  # Add noise to right camera poses
+
             frame_data = {
                 "file_path": os.path.join(right_images_dir, image_file),
-                "transform_matrix": adjusted_transform,
+                "transform_matrix": noisy_transform.tolist(),
                 **intrinsics["right"],
                 "k1": 0.0,
                 "k2": 0.0,
@@ -180,12 +197,15 @@ def generate_transforms(
             processed_frames += 1
 
     print(f"Processed {processed_frames} frames, skipped {skipped_frames} frames due to missing poses.")
+    print(f"Number of left camera frames (non-trainable): {len(left_camera_indices)}")
+    print(f"Number of right camera frames (trainable): {processed_frames - len(left_camera_indices)}")
 
     data = {
         "camera_model": "OPENCV",
         "aabb_scale": AABB_SCALE,
         "frames": frames,
         "ply_file_path": point_cloud_file,
+        "non_trainable_camera_indices": left_camera_indices,
     }
 
     with open(output_file, "w") as f:
@@ -199,7 +219,9 @@ def main():
 
     print(f"Transforms.json generated at {OUTPUT_FILE}\n")
     print("Next you will need to run the following command:")
-    print(f"ns-train splatfacto --data {os.path.dirname(OUTPUT_FILE)}")
+    print(
+        f"ns-train splatfacto --data {os.path.dirname(OUTPUT_FILE)} --pipeline.model.camera-optimizer.mode=SO3xR3 --start-paused True"
+    )
 
 
 if __name__ == "__main__":
