@@ -205,7 +205,7 @@ def generate_transforms(
         "aabb_scale": AABB_SCALE,
         "frames": frames,
         "ply_file_path": point_cloud_file,
-        "non_trainable_camera_indices": left_camera_indices,
+        "non_trainable_cameras": left_camera_indices,
     }
 
     with open(output_file, "w") as f:
