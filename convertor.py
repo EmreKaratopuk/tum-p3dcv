@@ -106,7 +106,7 @@ def rotate_camera_origin(transform_matrix):
     return new_transform.tolist()
 
 
-def adjust_transform_with_intrinsics(transform_matrix, tx):
+def move_transform_matrix(transform_matrix, tx):
     """
     Adjusts the camera extrinsics to account for the translation in the x direction.
 
@@ -178,7 +178,7 @@ def generate_transforms(
                 skipped_frames += 1
                 continue
 
-            adjusted_transform = adjust_transform_with_intrinsics(poses[frame_id], intrinsics["right"].get("tx", 0))
+            adjusted_transform = move_transform_matrix(poses[frame_id], intrinsics["right"].get("tx", 0))
             adjusted_transform = rotate_camera_origin(adjusted_transform)
 
             # Apply the same noise transformation to all right camera frames
