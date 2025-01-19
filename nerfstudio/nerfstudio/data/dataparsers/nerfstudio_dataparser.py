@@ -240,6 +240,10 @@ class Nerfstudio(DataParser):
             center_method=self.config.center_method,
         )
 
+        import pickle
+        with open("transform_matrix.pkl", "wb") as f:
+            pickle.dump(transform_matrix, f)
+
         # Scale poses
         scale_factor = 1.0
         if self.config.auto_scale_poses:
