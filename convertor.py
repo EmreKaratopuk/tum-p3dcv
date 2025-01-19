@@ -76,12 +76,12 @@ def load_poses(poses_file: str) -> dict[int, list[list[float]]]:
 
 def rotate_camera_origin(transform_matrix):
     """
-    Converts from KITTI convention (x=right, y=down, z=forward) 
+    Converts from KITTI convention (x=right, y=down, z=forward)
     to Nerfstudio convention (x=right, y=up, z=back).
     We need to:
     1. Flip Y (down to up)
     2. Flip Z (forward to back)
-    
+
     Args:
         transform_matrix (list[list[float]]): Original 4x4 transform matrix.
 
@@ -127,6 +127,18 @@ def generate_pose_noise(rotation_noise_std=0.0002, translation_noise_std=0.0002)
     return matrix
 
 
+def calculate_transform_error(original_transform, noisy_transform):
+    """Calculate the total error between original and noisy transforms."""
+    original = np.array(original_transform)
+    noisy = np.array(noisy_transform)
+
+    # Calculate rotation and translation errors
+    rotation_error = np.sum(np.abs(original[:3, :3] - noisy[:3, :3]))
+    translation_error = np.sum(np.abs(original[:3, 3] - noisy[:3, 3]))
+
+    return rotation_error + translation_error
+
+
 def generate_transforms(
     left_images_dir: str,
     right_images_dir: str,
@@ -165,6 +177,9 @@ def generate_transforms(
 
     # Generate a single noise transformation that will be applied to all right camera frames
     right_camera_noise = generate_pose_noise()
+    total_error = 0
+    right_frames_count = 0
+
     for image_file in right_image_files:
         frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
         if STARTING_FRAME <= frame_id <= ENDING_FRAME:
@@ -172,11 +187,17 @@ def generate_transforms(
                 skipped_frames += 1
                 continue
 
+            # Get original transform
             adjusted_transform = move_transform_matrix(poses[frame_id], intrinsics["right"].get("tx", 0))
             adjusted_transform = rotate_camera_origin(adjusted_transform)
 
-            # Apply the same noise transformation to all right camera frames
-            noisy_transform = right_camera_noise @ np.array(adjusted_transform)  # Add noise to right camera poses
+            # Apply noise to get noisy transform
+            noisy_transform = right_camera_noise @ np.array(adjusted_transform)
+
+            # Calculate error for this frame
+            error = calculate_transform_error(adjusted_transform, noisy_transform)
+            total_error += error
+            right_frames_count += 1
 
             frame_data = {
                 "file_path": os.path.join(right_images_dir, image_file),
@@ -189,6 +210,9 @@ def generate_transforms(
             }
             frames.append(frame_data)
             processed_frames += 1
+
+    if right_frames_count > 0:
+        print(f"\nAverage error across all right camera frames: {total_error / right_frames_count:.6f}")
 
     print(f"Processed {processed_frames} frames, skipped {skipped_frames} frames due to missing poses.")
     print(f"Number of left camera frames (non-trainable): {len(left_camera_indices)}")
