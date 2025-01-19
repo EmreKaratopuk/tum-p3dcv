@@ -76,33 +76,29 @@ def load_poses(poses_file: str) -> dict[int, list[list[float]]]:
 
 def rotate_camera_origin(transform_matrix):
     """
-    Rotates the camera 180 degrees around the Y-axis and then around the Z-axis.
-
+    Converts from KITTI convention (x=right, y=down, z=forward) 
+    to Nerfstudio convention (x=right, y=up, z=back).
+    We need to:
+    1. Flip Y (down to up)
+    2. Flip Z (forward to back)
+    
     Args:
         transform_matrix (list[list[float]]): Original 4x4 transform matrix.
 
     Returns:
         list[list[float]]: Transformed 4x4 matrix.
     """
-    rotate_180_y = np.array(
+    # This matrix flips Y and Z axes
+    conversion = np.array(
         [
-            [-1, 0, 0, 0],
-            [0, 1, 0, 0],
-            [0, 0, -1, 0],
+            [1, 0, 0, 0],
+            [0, -1, 0, 0],  # Flip Y
+            [0, 0, -1, 0],  # Flip Z
             [0, 0, 0, 1],
         ],
         dtype=float,
     )
-    rotate_180_z = np.array(
-        [
-            [-1, 0, 0, 0],
-            [0, -1, 0, 0],
-            [0, 0, 1, 0],
-            [0, 0, 0, 1],
-        ],
-        dtype=float,
-    )
-    new_transform = np.array(transform_matrix) @ rotate_180_y @ rotate_180_z
+    new_transform = np.array(transform_matrix) @ conversion
     return new_transform.tolist()
 
 
@@ -118,11 +114,11 @@ def move_transform_matrix(transform_matrix, tx):
         list[list[float]]: Adjusted 4x4 transform matrix.
     """
     adjusted_matrix = np.array(transform_matrix)
-    adjusted_matrix[0, 3] += tx  # Apply translation in the x direction
+    adjusted_matrix[0, 3] -= tx  # Subtract tx to move camera right in camera-to-world transform
     return adjusted_matrix.tolist()
 
 
-def generate_pose_noise(rotation_noise_std=0.001, translation_noise_std=0.0001):
+def generate_pose_noise(rotation_noise_std=0.0002, translation_noise_std=0.0002):
     matrix = np.eye(4)
 
     matrix[:3, :3] += np.random.normal(0, rotation_noise_std, size=(3, 3))
@@ -139,8 +135,6 @@ def generate_transforms(
     point_cloud_file: str,
     output_file: str,
 ) -> None:
-    # TODO: right camera images might be wrong
-
     frames = []
     left_image_files = sorted(os.listdir(left_images_dir))
     right_image_files = sorted(os.listdir(right_images_dir))
