@@ -18,6 +18,7 @@ Abstracts for the Pipeline class.
 
 from __future__ import annotations
 
+import pickle
 import typing
 from abc import abstractmethod
 from dataclasses import dataclass, field
@@ -282,10 +283,19 @@ class VanillaPipeline(Pipeline):
             self._model = typing.cast(Model, DDP(self._model, device_ids=[local_rank], find_unused_parameters=True))
             dist.barrier(device_ids=[local_rank])
 
+        with open("target_transforms.pkl", "rb") as f:
+            self.target_transforms = pickle.load(f).to(device)
+
     @property
     def device(self):
         """Returns the device that the model is on."""
         return self.model.device
+
+    def calculate_transform_error(self, target, current):
+        rotation_error = torch.sum(torch.abs(target[:, :3, :3] - current[:, :3, :3]))
+        translation_error = torch.sum(torch.abs(target[:, :3, 3] - current[:, :3, 3]))
+
+        return rotation_error + translation_error
 
     @profiler.time_function
     def get_train_loss_dict(self, step: int):
@@ -297,6 +307,27 @@ class VanillaPipeline(Pipeline):
             step: current iteration step to update sampler if using DDP (distributed)
         """
         ray_bundle, batch = self.datamanager.next_train(step)
+
+        if step % 11 == 0:
+            camera_to_worlds = self.datamanager.train_cameras.camera_to_worlds
+
+            import pickle
+            with open("transform_matrix.pkl", "rb") as f:
+                transform_matrix = pickle.load(f)
+
+            transform_matrix = torch.cat([transform_matrix, torch.tensor([[0, 0, 0, 1]])], dim=0)
+            transform_matrix = transform_matrix.to(ray_bundle.device)
+
+            homogeneous_row = torch.tensor([0, 0, 0, 1], device=ray_bundle.device).unsqueeze(0).unsqueeze(0)
+            homogeneous_row = homogeneous_row.expand(camera_to_worlds.shape[0], 1, 4)
+            camera_matrix = torch.cat([camera_to_worlds, homogeneous_row], dim=1)
+
+            current_transform_matrices = torch.inverse(transform_matrix) @ camera_matrix
+
+            num_cameras = current_transform_matrices.shape[0]
+            error = self.calculate_transform_error(self.target_transforms[:num_cameras], current_transform_matrices)
+            print(f"Error: {error}")
+
         model_outputs = self._model(ray_bundle)  # train distributed data parallel model if world_size > 1
         metrics_dict = self.model.get_metrics_dict(model_outputs, batch)
         loss_dict = self.model.get_loss_dict(model_outputs, batch, metrics_dict)
