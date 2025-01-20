@@ -3,6 +3,8 @@ import os
 from collections import defaultdict
 
 import numpy as np
+import pickle
+import torch
 
 DATASET_ROOT = "./kitti-data"
 LEFT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_00/data_rect")
@@ -150,6 +152,7 @@ def generate_transforms(
     left_image_files = sorted(os.listdir(left_images_dir))
     right_image_files = sorted(os.listdir(right_images_dir))
 
+    adjusted_transforms = []
     processed_frames = 0
     skipped_frames = 0
     left_camera_indices = []  # Track indices of left camera frames
@@ -161,6 +164,8 @@ def generate_transforms(
                 continue
 
             adjusted_transform = rotate_camera_origin(poses[frame_id])
+            adjusted_transforms.append(adjusted_transform)
+
             frame_data = {
                 "file_path": os.path.join(left_images_dir, image_file),
                 "transform_matrix": adjusted_transform,
@@ -189,6 +194,7 @@ def generate_transforms(
             # Get original transform
             adjusted_transform = move_transform_matrix(poses[frame_id], intrinsics["right"].get("tx", 0))
             adjusted_transform = rotate_camera_origin(adjusted_transform)
+            adjusted_transforms.append(adjusted_transform)
 
             # Apply noise to get noisy transform
             noisy_transform = right_camera_noise @ np.array(adjusted_transform)
@@ -212,6 +218,9 @@ def generate_transforms(
 
     if right_frames_count > 0:
         print(f"\nAverage error across all right camera frames: {total_error / right_frames_count:.6f}")
+
+    with open("target_transforms.pkl", "wb") as f:
+        pickle.dump(torch.tensor(adjusted_transforms), f)
 
     print(f"Processed {processed_frames} frames, skipped {skipped_frames} frames due to missing poses.")
     print(f"Number of left camera frames (non-trainable): {len(left_camera_indices)}")
