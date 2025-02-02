@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import pickle
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Optional, Tuple, Type
@@ -240,7 +241,6 @@ class Nerfstudio(DataParser):
             center_method=self.config.center_method,
         )
 
-        import pickle
         with open("transform_matrix.pkl", "wb") as f:
             pickle.dump(transform_matrix, f)
 

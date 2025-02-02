@@ -311,7 +311,6 @@ class VanillaPipeline(Pipeline):
         if step % 11 == 0:
             camera_to_worlds = self.datamanager.train_cameras.camera_to_worlds
 
-            import pickle
             with open("transform_matrix.pkl", "rb") as f:
                 transform_matrix = pickle.load(f)
 
