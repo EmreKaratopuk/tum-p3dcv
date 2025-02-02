@@ -47,6 +47,8 @@ wget https://s3.eu-central-1.amazonaws.com/avg-projects/KITTI-360/6489aabd632d11
 unzip data_3d_semantics.zip
 rm data_3d_semantics.zip
 
+sudo rm -rf /usr/local/lib/python3.10/dist-packages/nerfstudio
+
 cd nerfstudio
 pip install -e .
 cd ..
