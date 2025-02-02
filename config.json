@@ -1,4 +1,4 @@
 {
-    "rotation_noise_std": 0.00002,
-    "translation_noise_std": 20
+    "rotation_noise_std": 0.1,
+    "translation_noise_std": 0.1
 }
