@@ -47,4 +47,7 @@ wget https://s3.eu-central-1.amazonaws.com/avg-projects/KITTI-360/6489aabd632d11
 unzip data_3d_semantics.zip
 rm data_3d_semantics.zip
 
+cd nerfstudio
+pip install -e .
+cd ..
 echo "export PATH=/home/$(whoami)/.local/bin:\$PATH" >> ~/.bashrc
