@@ -22,6 +22,7 @@ import pickle
 import typing
 from abc import abstractmethod
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from time import time
 from typing import Any, Dict, List, Literal, Mapping, Optional, Tuple, Type, Union, cast
@@ -308,7 +309,10 @@ class VanillaPipeline(Pipeline):
         """
         ray_bundle, batch = self.datamanager.next_train(step)
 
-        if step % 11 == 0:
+        model_outputs = self._model(ray_bundle)  # train distributed data parallel model if world_size > 1
+        metrics_dict = self.model.get_metrics_dict(model_outputs, batch)
+
+        if step % 10 == 0:
             camera_to_worlds = self.datamanager.train_cameras.camera_to_worlds
 
             with open("transform_matrix.pkl", "rb") as f:
@@ -324,11 +328,13 @@ class VanillaPipeline(Pipeline):
             current_transform_matrices = torch.inverse(transform_matrix) @ camera_matrix
 
             num_cameras = current_transform_matrices.shape[0]
-            rotation_error, translation_error = self.calculate_transform_error(self.target_transforms[:num_cameras], current_transform_matrices)
-            print(f"Rotation Error: {rotation_error}, Translation Error: {translation_error}")
+            rotation_error, translation_error = self.calculate_transform_error(
+                self.target_transforms[:num_cameras], current_transform_matrices
+            )
+            with open("error-track.txt", "a") as f:
+                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                f.write(f"[{timestamp}] Rotation Error: {rotation_error}, Translation Error: {translation_error}\n")
 
-        model_outputs = self._model(ray_bundle)  # train distributed data parallel model if world_size > 1
-        metrics_dict = self.model.get_metrics_dict(model_outputs, batch)
         loss_dict = self.model.get_loss_dict(model_outputs, batch, metrics_dict)
 
         return model_outputs, loss_dict, metrics_dict
