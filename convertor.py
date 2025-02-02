@@ -115,8 +115,9 @@ def move_transform_matrix(transform_matrix, tx):
     Returns:
         list[list[float]]: Adjusted 4x4 transform matrix.
     """
-    adjusted_matrix = np.array(transform_matrix)
-    adjusted_matrix[0, 3] -= tx  # Subtract tx to move camera right in camera-to-world transform
+    shift = np.eye(4)
+    shift[0, 3] = -tx
+    adjusted_matrix = np.array(transform_matrix) @ shift
     return adjusted_matrix.tolist()
 
 
