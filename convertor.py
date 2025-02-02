@@ -124,10 +124,13 @@ def move_transform_matrix(transform_matrix, tx):
 def generate_pose_noise(rotation_noise_std=0.0002, translation_noise_std=0.0002):
     matrix = np.eye(4)
 
-    matrix[:3, :3] += np.random.normal(0, rotation_noise_std, size=(3, 3))
-    matrix[:3, 3] += np.random.normal(0, translation_noise_std, size=(3,))
+    rotation_noise = np.random.normal(0, rotation_noise_std, size=(3, 3))
+    translation_noise = np.random.normal(0, translation_noise_std, size=(3,))
 
-    return matrix
+    matrix[:3, :3] += rotation_noise
+    matrix[:3, 3] += translation_noise
+
+    return matrix, rotation_noise, translation_noise
 
 
 def calculate_transform_error(target_transform, current_transform):
@@ -138,7 +141,7 @@ def calculate_transform_error(target_transform, current_transform):
     rotation_error = np.sum(np.abs(target[:3, :3] - current[:3, :3]))
     translation_error = np.sum(np.abs(target[:3, 3] - current[:3, 3]))
 
-    return rotation_error + translation_error
+    return rotation_error, translation_error
 
 
 def generate_transforms(
@@ -181,10 +184,13 @@ def generate_transforms(
             processed_frames += 1
 
     # Generate a single noise transformation that will be applied to all right camera frames
-    right_camera_noise = generate_pose_noise()
-    total_error = 0
-    right_frames_count = 0
+    right_camera_noise, right_camera_rotation_noise, right_camera_translation_noise = generate_pose_noise()
+    print(f"Initial right camera rotation noise to be applied: {right_camera_rotation_noise}")
+    print(f"Initial right camera translation noise to be applied: {right_camera_translation_noise}")
 
+    total_rotation_error = 0
+    total_translation_error = 0
+    right_frames_count = 0
     for image_file in right_image_files:
         frame_id = int(image_file.split(".")[0])  # Extract frame ID from file name
         if STARTING_FRAME <= frame_id <= ENDING_FRAME:
@@ -201,8 +207,9 @@ def generate_transforms(
             noisy_transform = right_camera_noise @ np.array(adjusted_transform)
 
             # Calculate error for this frame
-            error = calculate_transform_error(adjusted_transform, noisy_transform)
-            total_error += error
+            rotation_error, translation_error = calculate_transform_error(adjusted_transform, noisy_transform)
+            total_rotation_error += rotation_error
+            total_translation_error += translation_error
             right_frames_count += 1
 
             frame_data = {
@@ -218,7 +225,8 @@ def generate_transforms(
             processed_frames += 1
 
     if right_frames_count > 0:
-        print(f"\nAverage error across all right camera frames: {total_error / right_frames_count:.6f}")
+        print(f"\nAverage rotation error across all right camera frames: {total_rotation_error / right_frames_count:.6f}")
+        print(f"Average translation error across all right camera frames: {total_translation_error / right_frames_count:.6f}")
 
     with open("target_transforms.pkl", "wb") as f:
         pickle.dump(torch.tensor(adjusted_transforms), f)

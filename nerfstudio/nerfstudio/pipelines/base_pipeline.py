@@ -295,7 +295,7 @@ class VanillaPipeline(Pipeline):
         rotation_error = torch.sum(torch.abs(target[:, :3, :3] - current[:, :3, :3]))
         translation_error = torch.sum(torch.abs(target[:, :3, 3] - current[:, :3, 3]))
 
-        return rotation_error + translation_error
+        return rotation_error, translation_error
 
     @profiler.time_function
     def get_train_loss_dict(self, step: int):
@@ -325,8 +325,8 @@ class VanillaPipeline(Pipeline):
             current_transform_matrices = torch.inverse(transform_matrix) @ camera_matrix
 
             num_cameras = current_transform_matrices.shape[0]
-            error = self.calculate_transform_error(self.target_transforms[:num_cameras], current_transform_matrices)
-            print(f"Error: {error}")
+            rotation_error, translation_error = self.calculate_transform_error(self.target_transforms[:num_cameras], current_transform_matrices)
+            print(f"Rotation Error: {rotation_error}, Translation Error: {translation_error}")
 
         model_outputs = self._model(ray_bundle)  # train distributed data parallel model if world_size > 1
         metrics_dict = self.model.get_metrics_dict(model_outputs, batch)
