@@ -12,12 +12,12 @@ RIGHT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009
 POSES_FILE = os.path.join(DATASET_ROOT, "data_poses/2013_05_28_drive_0009_sync/cam0_to_world.txt")
 CALIBRATION_FILE = os.path.join(DATASET_ROOT, "calibration/perspective.txt")
 POINT_CLOUD_FILE = os.path.join(
-    DATASET_ROOT, "data_3d_semantics/train/2013_05_28_drive_0009_sync/static/0000000778_0000001026.ply"
+    DATASET_ROOT, "data_3d_semantics/train/2013_05_28_drive_0009_sync/static/0000002826_0000003034.ply"
 )
 OUTPUT_FILE = "./transforms.json"
 
-STARTING_FRAME = 980
-ENDING_FRAME = 1058
+STARTING_FRAME = 2854
+ENDING_FRAME = 2932
 AABB_SCALE = 16
 
 
@@ -181,7 +181,7 @@ def generate_transforms(
             processed_frames += 1
 
     # Generate a single noise transformation that will be applied to all right camera frames
-    right_camera_noise = generate_pose_noise()
+    # right_camera_noise = generate_pose_noise(rotation_noise_std=0.0002, translation_noise_std=0)
     total_error = 0
     right_frames_count = 0
 
@@ -198,7 +198,7 @@ def generate_transforms(
             adjusted_transforms.append(adjusted_transform)
 
             # Apply noise to get noisy transform
-            noisy_transform = right_camera_noise @ np.array(adjusted_transform)
+            noisy_transform = np.array(adjusted_transform)
 
             # Calculate error for this frame
             error = calculate_transform_error(adjusted_transform, noisy_transform)
