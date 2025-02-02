@@ -1,5 +1,9 @@
 #!/bin/bash
 
+echo "WARNING: This script is only intended for TUM clusters. Do not run this on your own machine."
+echo "Press ENTER to continue or Ctrl+C to cancel."
+read
+
 sudo apt install unzip htop tmux git
 
 # 1. First of all, the images
