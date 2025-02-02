@@ -20,6 +20,16 @@ STARTING_FRAME = 2854
 ENDING_FRAME = 2932
 AABB_SCALE = 16
 
+# Load configuration from config.json
+with open('config.json') as config_file:
+    config = json.load(config_file)
+
+# Use parameters from config
+rotation_noise_std = config['rotation_noise_std']
+translation_noise_std = config['translation_noise_std']
+
+print(f"rotation noise std: {rotation_noise_std}")
+print(f"translation noise std: {translation_noise_std}")
 
 def load_intrinsics(calibration_file: str) -> dict[str, dict[str, float]]:
     intrinsics = defaultdict(dict)
@@ -121,12 +131,10 @@ def move_transform_matrix(transform_matrix, tx):
     return adjusted_matrix.tolist()
 
 
-def generate_pose_noise(rotation_noise_std=0.0002, translation_noise_std=0.0002):
+def generate_pose_noise():
     matrix = np.eye(4)
-
     rotation_noise = np.random.normal(0, rotation_noise_std, size=(3, 3))
     translation_noise = np.random.normal(0, translation_noise_std, size=(3,))
-
     matrix[:3, :3] += rotation_noise
     matrix[:3, 3] += translation_noise
 
@@ -253,10 +261,6 @@ def main():
     generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, POINT_CLOUD_FILE, OUTPUT_FILE)
 
     print(f"Transforms.json generated at {OUTPUT_FILE}\n")
-    print("Next you will need to run the following command:")
-    print(
-        f"ns-train splatfacto --data {os.path.dirname(OUTPUT_FILE)} --pipeline.model.camera-optimizer.mode=SO3xR3 --start-paused True"
-    )
 
 
 if __name__ == "__main__":

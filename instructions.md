@@ -1,3 +1,5 @@
+# Installation Instructions
+
 1. Go to https://master.garching.cluster.campar.in.tum.de/home.html
 2. Click submit job, choose "Config Editor"
 3. Copy and paste the contents of tum-cluster-config.yaml into the text box
@@ -16,4 +18,32 @@
     python convertor.py
     ```
 12. Last command will print the command to start the training with 3d-gs. Run it.
-13. While training, you can check the training at the viser link printed in the terminal.
+
+Ensure dataset is structured in the following manner:
+
+tum-p3dcv/
+├── kitti-data/
+│   ├── calibration/
+│   │   ├── calib_cam_to_pose.txt
+│   │   ├── calib_cam_to_velo.txt
+│   │   ├── calib_sick_to_velo.txt
+│   │   ├── image_02.yaml
+│   │   ├── image_03.yaml
+│   │   └── perspective.txt
+│   ├── data_2d_raw/
+│   │   └── 2013_05_28_drive_0009_sync/
+│   ├── data_3d_semantics/
+│   │   └── train/
+│   └── data_poses/
+│       └── 2013_05_28_drive_0009_sync/
+├── nerfstudio/
+etc ├── ...
+    etc
+    
+    
+# Running Instructions
+
+1. Select your calibration configuration in the config.json file
+2. Ensure you have your nerfstudio conda environment activated
+3. Simply run the launch_calibration.py file
+4. While training, you can check the training at the viser link printed in the terminal.
