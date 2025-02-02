@@ -1,8 +1,9 @@
 import json
 import os
-from collections import defaultdict
-import numpy as np
 import pickle
+from collections import defaultdict
+
+import numpy as np
 import torch
 
 DATASET_ROOT = "./kitti-data"
@@ -19,14 +20,15 @@ STARTING_FRAME = 2854
 ENDING_FRAME = 2932
 AABB_SCALE = 16
 
-with open('config.json') as config_file:
+with open("config.json") as config_file:
     config = json.load(config_file)
 
-rotation_noise_std = config['rotation_noise_std']
-translation_noise_std = config['translation_noise_std']
+rotation_noise_std = config["rotation_noise_std"]
+translation_noise_std = config["translation_noise_std"]
 
 print(f"rotation noise std: {rotation_noise_std}")
 print(f"translation noise std: {translation_noise_std}")
+
 
 def load_intrinsics(calibration_file: str) -> dict[str, dict[str, float]]:
     intrinsics = defaultdict(dict)
@@ -50,7 +52,7 @@ def load_intrinsics(calibration_file: str) -> dict[str, dict[str, float]]:
                         "fl_y": values[5],
                         "cx": values[2],
                         "cy": values[6],
-                        "tx": values[3] / values[0],
+                        "tx": values[3] / values[0],  # Translation in x direction (normalized by focal length)
                     }
                 )
             if line.startswith("S_rect_00"):
@@ -71,6 +73,7 @@ def load_intrinsics(calibration_file: str) -> dict[str, dict[str, float]]:
                 )
     return dict(intrinsics)
 
+
 def load_poses(poses_file: str) -> dict[int, list[list[float]]]:
     poses = {}
     with open(poses_file, "r") as f:
@@ -81,12 +84,13 @@ def load_poses(poses_file: str) -> dict[int, list[list[float]]]:
             poses[frame_id] = matrix.tolist()
     return poses
 
+
 def rotate_camera_origin(transform_matrix):
     conversion = np.array(
         [
             [1, 0, 0, 0],
-            [0, -1, 0, 0],
-            [0, 0, -1, 0],
+            [0, -1, 0, 0],  # Flip Y
+            [0, 0, -1, 0],  # Flip Z
             [0, 0, 0, 1],
         ],
         dtype=float,
@@ -94,11 +98,13 @@ def rotate_camera_origin(transform_matrix):
     new_transform = np.array(transform_matrix) @ conversion
     return new_transform.tolist()
 
+
 def move_transform_matrix(transform_matrix, tx):
     shift = np.eye(4)
     shift[0, 3] = -tx
     adjusted_matrix = np.array(transform_matrix) @ shift
     return adjusted_matrix.tolist()
+
 
 def calculate_transform_error(target_transform, current_transform):
     target = np.array(target_transform)
@@ -107,12 +113,10 @@ def calculate_transform_error(target_transform, current_transform):
     translation_error = np.sum(np.abs(target[:3, 3] - current[:3, 3]))
     return rotation_error, translation_error
 
+
 def skew_symmetric(v):
-    return np.array([
-        [0, -v[2], v[1]],
-        [v[2], 0, -v[0]],
-        [-v[1], v[0], 0]
-    ])
+    return np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+
 
 def rodrigues(rotation_vector):
     theta = np.linalg.norm(rotation_vector)
@@ -121,6 +125,7 @@ def rodrigues(rotation_vector):
     k = rotation_vector / theta
     K = skew_symmetric(k)
     return np.eye(3) + np.sin(theta) * K + (1 - np.cos(theta)) * (K @ K)
+
 
 def generate_pose_noise():
     # Generate a small valid rotation using a rotation vector
@@ -131,6 +136,7 @@ def generate_pose_noise():
     noise_matrix[:3, :3] = rotation_noise_matrix
     noise_matrix[:3, 3] = translation_noise
     return noise_matrix, rotation_vector, translation_noise
+
 
 def generate_transforms(
     left_images_dir: str,
@@ -155,8 +161,10 @@ def generate_transforms(
             if frame_id not in poses:
                 skipped_frames += 1
                 continue
+
             adjusted_transform = rotate_camera_origin(poses[frame_id])
             adjusted_transforms.append(adjusted_transform)
+
             frame_data = {
                 "file_path": os.path.join(left_images_dir, image_file),
                 "transform_matrix": adjusted_transform,
@@ -170,6 +178,7 @@ def generate_transforms(
             left_camera_indices.append(processed_frames)
             processed_frames += 1
 
+    # Generate a single noise transformation that will be applied to all right camera frames
     right_camera_noise, right_camera_rotation_vector, right_camera_translation_noise = generate_pose_noise()
     print(f"Initial right camera rotation vector: {right_camera_rotation_vector}")
     print(f"Initial right camera translation noise: {right_camera_translation_noise}")
@@ -210,8 +219,13 @@ def generate_transforms(
             processed_frames += 1
 
     if right_frames_count > 0:
-        print(f"\nAverage rotation error across all right camera frames: {total_rotation_error / right_frames_count:.6f}")
-        print(f"Average translation error across all right camera frames: {total_translation_error / right_frames_count:.6f}")
+        print(
+            f"\nAverage rotation error across all right camera frames: {total_rotation_error / right_frames_count:.6f}"
+        )
+        print(
+            f"Average translation error across all right camera frames: "
+            f"{total_translation_error / right_frames_count:.6f}"
+        )
 
     with open("target_transforms.pkl", "wb") as f:
         pickle.dump(torch.tensor(adjusted_transforms), f)
@@ -231,11 +245,13 @@ def generate_transforms(
     with open(output_file, "w") as f:
         json.dump(data, f, indent=4)
 
+
 def main():
     intrinsics = load_intrinsics(CALIBRATION_FILE)
     poses = load_poses(POSES_FILE)
     generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, POINT_CLOUD_FILE, OUTPUT_FILE)
     print(f"Transforms.json generated at {OUTPUT_FILE}\n")
+
 
 if __name__ == "__main__":
     main()
