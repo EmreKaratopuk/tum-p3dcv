@@ -181,7 +181,7 @@ def generate_transforms(
             processed_frames += 1
 
     # Generate a single noise transformation that will be applied to all right camera frames
-    # right_camera_noise = generate_pose_noise(rotation_noise_std=0.0002, translation_noise_std=0)
+    right_camera_noise = generate_pose_noise()
     total_error = 0
     right_frames_count = 0
 
@@ -198,7 +198,7 @@ def generate_transforms(
             adjusted_transforms.append(adjusted_transform)
 
             # Apply noise to get noisy transform
-            noisy_transform = np.array(adjusted_transform)
+            noisy_transform = right_camera_noise @ np.array(adjusted_transform)
 
             # Calculate error for this frame
             error = calculate_transform_error(adjusted_transform, noisy_transform)
