@@ -23,8 +23,12 @@ taskRoles:
       - key: kubernetes.io/hostname
         operator: In
         values:
-          - node13.garching.cluster.campar.in.tum.de
-          - node14.garching.cluster.campar.in.tum.de
+          - node13.garching.cluster.campar.in.tum.de   # RTX 3090
+          - node14.garching.cluster.campar.in.tum.de   # RTX 3090
+          - node05.garching.cluster.campar.in.tum.de   # RTX 2080-Ti
+          - node12.garching.cluster.campar.in.tum.de   # RTX 2080
+          - node08.garching.cluster.campar.in.tum.de   # RTX 2080-Ti
+          - node10.garching.cluster.campar.in.tum.de   # RTX 2080-Ti
     commands:
       - sleep infinity
 defaults:
