@@ -58,4 +58,4 @@ For now, we consider the LIDAR and left camera to be perfect and ground truth an
 
 The strength of the noise can be changed in the config file.
 
-The rotation_noise_std parameter is in radians, where 0.01 ≈ 0.57°. The translation_noise_std is in meters, where 0.01 = 1 cm. 0.01 and 0.01 represent realistic miscalibration errors, but for the sake of
+The rotation_noise_std parameter is in radians, where 0.01 ≈ 0.57°. The translation_noise_std is in meters, where 0.01 = 1 cm. 0.01 and 0.01 represent realistic miscalibration errors. That level of error is unnoticable to the naked eye however, so set both values to 0.1 to see the noise working. 
