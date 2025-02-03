@@ -292,7 +292,7 @@ class VanillaPipeline(Pipeline):
                 [self.transform_matrix, torch.tensor([[0, 0, 0, 1]], device=device)], dim=0
             )
 
-        self.target_transforms = torch.matmul(self.transform_matrix, self.target_transforms)
+        self.target_transforms = self.transform_matrix @ self.target_transforms
 
         with open("scale_factor.pkl", "rb") as f:
             self.scale_factor = pickle.load(f)
@@ -324,13 +324,27 @@ class VanillaPipeline(Pipeline):
         metrics_dict = self.model.get_metrics_dict(model_outputs, batch)
 
         if step % 10 == 0:
-            camera_to_worlds = self.datamanager.train_cameras.camera_to_worlds
-
             train_indices = self.datamanager.train_dataset.metadata["indices"]
-            target_transforms_train = self.target_transforms[train_indices]
+            target_transforms = self.target_transforms[train_indices]
+
+            adjustment_matrix = self.model.camera_optimizer(torch.tensor([0]))[0]  # [3,4]
+            adjustment_matrix = torch.cat(
+                [adjustment_matrix, torch.tensor([[0, 0, 0, 1]], device=self.device)], dim=0
+            )  # [4,4]
+
+            original_poses = self.datamanager.train_cameras.camera_to_worlds  # [N,3,4]
+            original_poses = torch.cat(
+                [
+                    original_poses,
+                    torch.tensor([[[0, 0, 0, 1]]], device=self.device).repeat(original_poses.shape[0], 1, 1),
+                ],
+                dim=1,
+            )  # [N,4,4]
+
+            transformed_camera_to_worlds = adjustment_matrix @ original_poses
 
             rotation_error, translation_error = self.calculate_transform_error(
-                target_transforms_train, camera_to_worlds
+                target_transforms, transformed_camera_to_worlds
             )
             with open("error-track.txt", "a") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
