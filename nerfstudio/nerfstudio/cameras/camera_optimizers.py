@@ -109,8 +109,7 @@ class CameraOptimizer(nn.Module):
         if self.config.mode == "off":
             pass
         elif self.config.mode in ("SO3xR3", "SE3"):
-            # TODO (anil): maybe make this just 6 parameters for all
-            self.pose_adjustment = torch.nn.Parameter(torch.zeros((num_cameras, 6), device=device))
+            self.pose_adjustment = torch.nn.Parameter(torch.zeros(6, device=device))
         else:
             assert_never(self.config.mode)
 
@@ -131,16 +130,11 @@ class CameraOptimizer(nn.Module):
         if self.config.mode == "off":
             pass
         elif self.config.mode == "SO3xR3":
-            outputs.append(exp_map_SO3xR3(self.pose_adjustment[indices, :]))
+            outputs.append(exp_map_SO3xR3(self.pose_adjustment.unsqueeze(0)))
         elif self.config.mode == "SE3":
-            outputs.append(exp_map_SE3(self.pose_adjustment[indices, :]))
+            outputs.append(exp_map_SE3(self.pose_adjustment.unsqueeze(0)))
         else:
             assert_never(self.config.mode)
-        # Detach non-trainable indices by setting to identity transform
-        if self.non_trainable_camera_indices is not None:
-            if self.non_trainable_camera_indices.device != self.pose_adjustment.device:
-                self.non_trainable_camera_indices = self.non_trainable_camera_indices.to(self.pose_adjustment.device)
-            outputs[0][self.non_trainable_camera_indices] = torch.eye(4, device=self.pose_adjustment.device)[:3, :4]
 
         # Return: identity if no transforms are needed, otherwise multiply transforms together.
         if len(outputs) == 0:
@@ -163,8 +157,8 @@ class CameraOptimizer(nn.Module):
         if camera.metadata is None or "cam_idx" not in camera.metadata:
             # Viser cameras
             return camera.camera_to_worlds
-        
-        if camera.metadata['cam_idx'] in self.non_trainable_cameras:
+
+        if camera.metadata["cam_idx"] in self.non_trainable_cameras:
             return camera.camera_to_worlds
 
         camera_idx = camera.metadata["cam_idx"]
@@ -186,8 +180,8 @@ class CameraOptimizer(nn.Module):
         """Add regularization"""
         if self.config.mode != "off":
             loss_dict["camera_opt_regularizer"] = (
-                self.pose_adjustment[:, :3].norm(dim=-1).mean() * self.config.trans_l2_penalty
-                + self.pose_adjustment[:, 3:].norm(dim=-1).mean() * self.config.rot_l2_penalty
+                self.pose_adjustment[:3].norm(dim=-1).mean() * self.config.trans_l2_penalty
+                + self.pose_adjustment[3:].norm(dim=-1).mean() * self.config.rot_l2_penalty
             )
 
     def get_correction_matrices(self):
@@ -197,8 +191,8 @@ class CameraOptimizer(nn.Module):
     def get_metrics_dict(self, metrics_dict: dict) -> None:
         """Get camera optimizer metrics"""
         if self.config.mode != "off":
-            trans = self.pose_adjustment[:, :3].detach().norm(dim=-1)
-            rot = self.pose_adjustment[:, 3:].detach().norm(dim=-1)
+            trans = self.pose_adjustment[:3].detach().norm(dim=-1)
+            rot = self.pose_adjustment[3:].detach().norm(dim=-1)
             metrics_dict["camera_opt_translation_max"] = trans.max()
             metrics_dict["camera_opt_translation_mean"] = trans.mean()
             metrics_dict["camera_opt_rotation_mean"] = numpy.rad2deg(rot.mean().cpu())
