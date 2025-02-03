@@ -1,5 +1,12 @@
 #!/bin/bash
 
+# Exit on error
+set -e
+# Exit on pipe failure
+set -o pipefail
+# Enable command tracing
+set -x
+
 echo "WARNING: This script is only intended for TUM clusters. Do not run this on your own machine."
 echo "Press ENTER to continue or Ctrl+C to cancel."
 read
@@ -49,7 +56,7 @@ rm data_3d_semantics.zip
 
 sudo rm -rf /usr/local/lib/python3.10/dist-packages/nerfstudio
 
-cd nerfstudio
-pip install -e .
+cd ./nerfstudio
+python3 -m pip install -e .
 cd ..
 echo "export PATH=/home/$(whoami)/.local/bin:\$PATH" >> ~/.bashrc
