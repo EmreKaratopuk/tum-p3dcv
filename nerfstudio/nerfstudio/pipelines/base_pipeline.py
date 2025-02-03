@@ -286,6 +286,17 @@ class VanillaPipeline(Pipeline):
 
         with open("target_transforms.pkl", "rb") as f:
             self.target_transforms = pickle.load(f).to(device)
+        with open("transform_matrix.pkl", "rb") as f:
+            self.transform_matrix = pickle.load(f).to(device)
+            self.transform_matrix = torch.cat(
+                [self.transform_matrix, torch.tensor([[0, 0, 0, 1]], device=device)], dim=0
+            )
+
+        self.target_transforms = torch.matmul(self.transform_matrix, self.target_transforms)
+
+        with open("scale_factor.pkl", "rb") as f:
+            self.scale_factor = pickle.load(f)
+        self.target_transforms[:, :3, -1] *= self.scale_factor
 
     @property
     def device(self):
@@ -315,21 +326,11 @@ class VanillaPipeline(Pipeline):
         if step % 10 == 0:
             camera_to_worlds = self.datamanager.train_cameras.camera_to_worlds
 
-            with open("transform_matrix.pkl", "rb") as f:
-                transform_matrix = pickle.load(f)
+            train_indices = self.datamanager.train_dataset.metadata["indices"]
+            target_transforms_train = self.target_transforms[train_indices]
 
-            transform_matrix = torch.cat([transform_matrix, torch.tensor([[0, 0, 0, 1]])], dim=0)
-            transform_matrix = transform_matrix.to(ray_bundle.device)
-
-            homogeneous_row = torch.tensor([0, 0, 0, 1], device=ray_bundle.device).unsqueeze(0).unsqueeze(0)
-            homogeneous_row = homogeneous_row.expand(camera_to_worlds.shape[0], 1, 4)
-            camera_matrix = torch.cat([camera_to_worlds, homogeneous_row], dim=1)
-
-            current_transform_matrices = torch.inverse(transform_matrix) @ camera_matrix
-
-            num_cameras = current_transform_matrices.shape[0]
             rotation_error, translation_error = self.calculate_transform_error(
-                self.target_transforms[:num_cameras], current_transform_matrices
+                target_transforms_train, camera_to_worlds
             )
             with open("error-track.txt", "a") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

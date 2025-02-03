@@ -350,6 +350,9 @@ class Nerfstudio(DataParser):
         if "non_trainable_cameras" in meta:
             metadata["non_trainable_cameras"] = meta["non_trainable_cameras"]
 
+        # Add indices to metadata
+        metadata["indices"] = indices
+
         # _generate_dataparser_outputs might be called more than once so we check if we already loaded the point cloud
         try:
             self.prompted_user
@@ -425,6 +428,10 @@ class Nerfstudio(DataParser):
                 **metadata,
             },
         )
+
+        with open("scale_factor.pkl", "wb") as f:
+            pickle.dump(scale_factor, f)
+
         return dataparser_outputs
 
     def _load_3D_points(self, ply_file_path: Path, transform_matrix: torch.Tensor, scale_factor: float):

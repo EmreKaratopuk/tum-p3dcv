@@ -6,3 +6,4 @@ venv/
 target_transforms.pkl
 transform_matrix.pkl
 error-track.txt
+scale_factor.pkl
