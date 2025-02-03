@@ -48,6 +48,24 @@ etc ├── ...
 3. Simply run the launch_calibration.py file
 4. While training, you can check the training at the viser link printed in the terminal.
 
+# Configuration Parameters
+
+## Algorithm
+- The `algorithm` parameter specifies which algorithm to use during training.
+- Acceptable values are:
+  - `splatfacto`: Uses 3D Gaussian Splatting.
+  - `nerfacto`: Uses NeRF.
+
+Please ensure that the value is set correctly in the `config.json` file. The default is splatfacto due to higher reconstruction accuracy. 
+
+(let's find out if one reconstruction algorithm is better than the other in terms of calibration accuracy!)
+
+## Additional Parameters
+- The `rotation_noise_std` parameter is in radians, where 0.01 ≈ 0.57°. 
+- The `translation_noise_std` is in meters, where 0.01 = 1 cm. 
+- 0.01 and 0.01 represent realistic miscalibration errors. 
+- That level of error is unnoticable to the naked eye however, so set both values to 0.1 to see the noise working.
+
 # Explanations
 
 ## Injecting noise
@@ -57,5 +75,3 @@ For now, we consider the LIDAR and left camera to be perfect and ground truth an
 (there is potentially a bug where the error is indeed the same for all frames, but relative to world reference, instead of relative to its left image counterpart, which would explain the drift during the right hand turn of the car that we were observing yesterday. However, today, no drift is noticeable and the noise seems to be applied correctly relative to the left image)
 
 The strength of the noise can be changed in the config file.
-
-The rotation_noise_std parameter is in radians, where 0.01 ≈ 0.57°. The translation_noise_std is in meters, where 0.01 = 1 cm. 0.01 and 0.01 represent realistic miscalibration errors. That level of error is unnoticable to the naked eye however, so set both values to 0.1 to see the noise working. 
