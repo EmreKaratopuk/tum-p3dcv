@@ -47,3 +47,15 @@ etc ├── ...
 2. Ensure you have your nerfstudio conda environment activated
 3. Simply run the launch_calibration.py file
 4. While training, you can check the training at the viser link printed in the terminal.
+
+# Explanations
+
+## Injecting noise
+
+For now, we consider the LIDAR and left camera to be perfect and ground truth and only inject noise to the right camera. That noise is random, but consistent among all image pairs (i.e. the rotation and translation noise between two pairs of images - left and right - is consistent among all pairs of frames) 
+
+(there is potentially a bug where the error is indeed the same for all frames, but relative to world reference, instead of relative to its left image counterpart, which would explain the drift during the right hand turn of the car that we were observing yesterday. However, today, no drift is noticeable and the noise seems to be applied correctly relative to the left image)
+
+The strength of the noise can be changed in the config file.
+
+The rotation_noise_std parameter is in radians, where 0.01 ≈ 0.57°. The translation_noise_std is in meters, where 0.01 = 1 cm. 0.01 and 0.01 represent realistic miscalibration errors, but for the sake of
