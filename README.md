@@ -1,4 +1,4 @@
-# Installation Instructions
+# Installation Instructions - Manual
 
 1. Go to https://master.garching.cluster.campar.in.tum.de/home.html
 2. Click submit job, choose "Config Editor"
@@ -40,7 +40,208 @@ tum-p3dcv/
 etc ├── ...
     etc
     
-    
+# Installation Instructions - Docker for Custom Nerfstudio
+
+This guide explains how to set up and run our **custom Nerfstudio** inside a Docker container. It includes building the environment, mounting the necessary directories, and ensuring everything runs smoothly.
+
+## **1. Install & Verify Docker**
+
+Ensure Docker is installed and running.
+
+### **1.1 Install Docker (if not** **installed)**
+
+Run the following commands:
+
+```bash
+sudo apt update
+sudo apt install -y docker.io
+```
+
+### **1.2 Verify Docker Installation**
+
+```bash
+docker --version
+```
+
+Example output:
+
+```
+Docker version 20.10.14, build a224086
+```
+
+### **1.3 Check if Docker Daemon is Running**
+
+```bash
+systemctl status docker
+```
+
+If not running, start it:
+
+```bash
+sudo systemctl start docker
+```
+
+### **1.4 Ensure Your User Has Docker Permissions**
+
+If `docker ps` gives a permission error:
+
+```bash
+sudo usermod -aG docker $USER
+newgrp docker
+```
+
+Log out and log back in to apply changes.
+
+## **2. Verify or Build the Nerfstudio Docker Image**
+
+### **2.1 Check if the Nerfstudio Image Exists**
+
+```bash
+docker images
+```
+
+If you see `nerfstudio` listed, proceed to Step 3. If not, continue below.
+
+### **2.2 Pull the Official Nerfstudio Image (If Needed)**
+
+```bash
+docker pull nerfstudio
+```
+
+### **2.3 Build the Nerfstudio Docker Image (If Custom Build is Required)**
+
+If you have a `Dockerfile`, navigate to its directory and run:
+
+```bash
+docker build -t nerfstudio .
+```
+
+## **3. Create a Docker Run Script**
+
+To simplify launching Docker, create a script:
+
+### **3.1 Navigate to the Project Directory**
+
+Replace with your path:
+
+```bash
+cd /path/to/tum-p3dcv
+```
+
+### **3.2 Create the ****`runDocker.sh`**** Script**
+
+```bash
+nano runDocker.sh
+```
+
+### **3.3 Paste the Following Content**
+
+```bash
+#!/bin/bash
+docker run --gpus all \
+  --shm-size=10gb \
+  -it \
+  -v /path/to/tum-p3dcv:/workspace \
+  --expose=7007 \
+  --hostname="docker-trainer" \
+  nerfstudio bash
+```
+
+### **3.4 Save and Make the Script Executable**
+
+Save and exit (`CTRL + X`, then `Y`, then `ENTER`). Then run:
+
+```bash
+chmod +x runDocker.sh
+```
+
+## **4. Run the Docker Container**
+
+Launch the container using the script:
+
+```bash
+./runDocker.sh
+```
+
+You should now be inside the Docker container.
+
+Either run the quicksetup.sh for an automatic dowload of the dataset + an installation of the custom nerfstudio and skip to step 8, ...
+
+or, ...
+
+...simpy install the nerfstudio manually if you already have the dataset downloaded correctly. Continue with step 5:
+
+## **5. Remove Preinstalled Nerfstudio (If Necessary)**
+
+Inside the container, remove the preinstalled version:
+
+```bash
+rm -rf /usr/local/lib/python3.10/dist-packages/nerfstudio
+```
+
+## **6. Install Required Dependencies**
+
+```bash
+apt update && apt install -y python3-pip unzip htop tmux git
+```
+
+## **7. Install Custom Nerfstudio**
+
+Navigate to your repo inside the container:
+
+```bash
+cd /workspace/nerstudio
+```
+
+Install it in editable mode:
+
+```bash
+pip install -e .
+```
+
+## **8. Running Code & Editing Files**
+
+Since `/workspace` is mounted to your host directory, you can:
+
+- **Edit code** in VSCode or any editor on the host.
+- **Pull updates from Git** inside the container:
+  ```bash
+  cd /workspace
+  git pull
+  ```
+
+## **9. Running Training or Scripts**
+
+Example:
+
+```bash
+python3 launch_calibration.py
+```
+
+## **10. Stopping & Restarting the Container**
+
+### **10.1 Stop the Container**
+
+To exit the running container safely:
+
+```bash
+exit
+```
+
+### **10.2 Restart the Same Container Later**
+
+Find the container ID:
+
+```bash
+docker ps -a
+```
+
+Restart it:
+
+```bash
+docker start -ai <container_id>
+```
+
 # Running Instructions
 
 1. Select your calibration configuration in the config.json file
