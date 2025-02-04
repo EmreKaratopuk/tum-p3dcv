@@ -1,5 +1,9 @@
 #!/bin/bash
 
+echo "WARNING: This script is only intended for TUM clusters. Do not run this on your own machine."
+echo "Press ENTER to continue or Ctrl+C to cancel."
+read
+
 # Exit on error
 set -e
 # Exit on pipe failure
@@ -7,11 +11,7 @@ set -o pipefail
 # Enable command tracing
 set -x
 
-echo "WARNING: This script is only intended for TUM clusters. Do not run this on your own machine."
-echo "Press ENTER to continue or Ctrl+C to cancel."
-read
-
-sudo apt install unzip htop tmux git
+sudo apt install unzip htop tmux git -y
 
 # 1. First of all, the images
 train_list=("2013_05_28_drive_0009_sync")
