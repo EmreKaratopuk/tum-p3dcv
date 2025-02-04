@@ -241,6 +241,61 @@ Restart it:
 ```bash
 docker start -ai <container_id>
 ```
+## 11. Accessing the Nerfstudio Viewer in a Docker Container
+
+When running Nerfstudio inside a Docker container, the viewer is not accessible via localhost:7007. Instead, you need to find the correct Docker container IP address.
+
+### 11.1 Find Your Docker Container's IP Address
+
+Run the following command inside your terminal (on the host machine):
+
+```bash
+ip a | grep inet
+```
+
+This will output a list of IP addresses. Look for an entry under scope global docker0, which typically looks like:
+
+inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0
+
+However, this might still not be the correct address to use. Instead, try replacing the last digit (1) with 2, making it:
+
+http://172.17.0.2:7007/
+
+This works in most cases but may vary for different users.
+
+### 11.2 Verify the Correct Container IP
+
+If 172.17.0.2 does not work, find the exact container IP by running inside the container:
+
+```bash
+ip a | grep inet
+```
+
+Look for an entry under eth0, which typically shows something like:
+
+inet 172.17.0.2/16 scope global eth0
+
+Use that IP with port 7007 in your browser:
+
+http://<container-ip>:7007/
+
+### 11.3 Alternative: Using Host Machine’s IP
+
+If accessing from another device on your local network, use the host machine’s IP instead. Find it with:
+
+```bash
+ip a | grep inet
+```
+
+Look for the IP associated with your Wi-Fi or Ethernet interface (e.g., wlo1 or eth0). Example:
+
+inet 192.168.2.147/24 brd 192.168.2.255 scope global dynamic noprefixroute wlo1
+
+Then access the viewer from another device using:
+
+http://192.168.2.147:7007/
+
+(Replace 192.168.2.147 with your actual host IP.)
 
 # Running Instructions
 
