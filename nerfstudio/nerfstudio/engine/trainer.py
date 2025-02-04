@@ -499,8 +499,9 @@ class Trainer:
         cpu_or_cuda_str = "cpu" if cpu_or_cuda_str == "mps" else cpu_or_cuda_str
 
         with torch.autocast(device_type=cpu_or_cuda_str, enabled=self.mixed_precision):
-            _, loss_dict, metrics_dict = self.pipeline.get_train_loss_dict(step=step)
-            loss = functools.reduce(torch.add, loss_dict.values())
+            _, loss_dict_list, metrics_dict_list = self.pipeline.get_train_loss_dict(step=step)
+            losses = [functools.reduce(torch.add, d.values()) for d in loss_dict_list]
+            loss = functools.reduce(torch.add, losses)
         self.grad_scaler.scale(loss).backward()  # type: ignore
         needs_step = [
             group
@@ -527,7 +528,7 @@ class Trainer:
             self.optimizers.scheduler_step_all(step)
 
         # Merging loss and metrics dict into a single output.
-        return loss, loss_dict, metrics_dict  # type: ignore
+        return loss, loss_dict_list[0], metrics_dict_list[0]  # type: ignore
 
     @check_eval_enabled
     @profiler.time_function

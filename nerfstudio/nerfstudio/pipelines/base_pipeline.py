@@ -318,19 +318,14 @@ class VanillaPipeline(Pipeline):
         Args:
             step: current iteration step to update sampler if using DDP (distributed)
         """
-        ray_bundle, batch = self.datamanager.next_train(step)
-
-        model_outputs = self._model(ray_bundle)  # train distributed data parallel model if world_size > 1
-        metrics_dict = self.model.get_metrics_dict(model_outputs, batch)
-
         if step % 10 == 0:
             train_indices = self.datamanager.train_dataset.metadata["indices"]
             target_transforms = self.target_transforms[train_indices]
 
             adjustment_matrix = self.model.camera_optimizer(torch.tensor([0]))[0]  # [3,4]
             adjustment_matrix = torch.cat(
-                [adjustment_matrix, torch.tensor([[0, 0, 0, 1]], device=self.device)], dim=0
-            )  # [4,4]
+                [adjustment_matrix, torch.tensor([[0, 0, 0, 1]], device=adjustment_matrix.device)], dim=0
+            ).to(self.device)  # [4,4]
 
             original_poses = self.datamanager.train_cameras.camera_to_worlds  # [N,3,4]
             original_poses = torch.cat(
@@ -346,13 +341,27 @@ class VanillaPipeline(Pipeline):
             rotation_error, translation_error = self.calculate_transform_error(
                 target_transforms, transformed_camera_to_worlds
             )
+
+            # TODO: what if self.target_transforms needs to be updated every time?
             with open("error-track.txt", "a") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 f.write(f"[{timestamp}] Rotation Error: {rotation_error}, Translation Error: {translation_error}\n")
 
-        loss_dict = self.model.get_loss_dict(model_outputs, batch, metrics_dict)
+        ray_bundles, batches = self.datamanager.next_train(step, batch_size=8)
 
-        return model_outputs, loss_dict, metrics_dict
+        model_outputs_list = []
+        metrics_dict_list = []
+        loss_dict_list = []
+        for ray_bundle, batch in zip(ray_bundles, batches):
+            model_outputs = self._model(ray_bundle)  # train distributed data parallel model if world_size > 1
+            metrics_dict = self.model.get_metrics_dict(model_outputs, batch)
+            loss_dict = self.model.get_loss_dict(model_outputs, batch, metrics_dict)
+
+            model_outputs_list.append(model_outputs)
+            metrics_dict_list.append(metrics_dict)
+            loss_dict_list.append(loss_dict)
+
+        return model_outputs_list, loss_dict_list, metrics_dict_list
 
     def forward(self):
         """Blank forward method

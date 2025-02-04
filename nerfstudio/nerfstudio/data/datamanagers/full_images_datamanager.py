@@ -340,27 +340,34 @@ class FullImageDatamanager(DataManager, Generic[TDataset]):
         else:
             return 800 * 800
 
-    def next_train(self, step: int) -> Tuple[Cameras, Dict]:
+    def next_train(self, step: int, batch_size: int = 1) -> Tuple[List[Cameras], List[Dict]]:
         """Returns the next training batch
 
         Returns a Camera instead of raybundle"""
-        image_idx = self.train_unseen_cameras.pop(0)
-        # Make sure to re-populate the unseen cameras list if we have exhausted it
-        if len(self.train_unseen_cameras) == 0:
-            self.train_unseen_cameras = self.sample_train_cameras()
 
-        data = self.cached_train[image_idx]
-        # We're going to copy to make sure we don't mutate the cached dictionary.
-        # This can cause a memory leak: https://github.com/nerfstudio-project/nerfstudio/issues/3335
-        data = data.copy()
-        data["image"] = data["image"].to(self.device)
+        cameras = []
+        datas = []
+        for _ in range(batch_size):
+            image_idx = self.train_unseen_cameras.pop(0)
+            # Make sure to re-populate the unseen cameras list if we have exhausted it
+            if len(self.train_unseen_cameras) == 0:
+                self.train_unseen_cameras = self.sample_train_cameras()
 
-        assert len(self.train_cameras.shape) == 1, "Assumes single batch dimension"
-        camera = self.train_cameras[image_idx : image_idx + 1].to(self.device)
-        if camera.metadata is None:
-            camera.metadata = {}
-        camera.metadata["cam_idx"] = image_idx
-        return camera, data
+            data = self.cached_train[image_idx]
+            # We're going to copy to make sure we don't mutate the cached dictionary.
+            # This can cause a memory leak: https://github.com/nerfstudio-project/nerfstudio/issues/3335
+            data = data.copy()
+            data["image"] = data["image"].to(self.device)
+
+            assert len(self.train_cameras.shape) == 1, "Assumes single batch dimension"
+            camera = self.train_cameras[image_idx : image_idx + 1].to(self.device)
+            if camera.metadata is None:
+                camera.metadata = {}
+            camera.metadata["cam_idx"] = image_idx
+            cameras.append(camera)
+            datas.append(data)
+
+        return cameras, datas
 
     def next_eval(self, step: int) -> Tuple[Cameras, Dict]:
         """Returns the next evaluation batch
