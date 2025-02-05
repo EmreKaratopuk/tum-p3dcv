@@ -1,5 +1,0 @@
-{
-    "rotation_noise_std": 0.01,
-    "translation_noise_std": 0.01,
-    "algorithm": "splatfacto"
-}
