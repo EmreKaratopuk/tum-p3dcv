@@ -1,12 +1,8 @@
 import subprocess
+import json
 
-
-config = {
-    "rotation_noise_std": 0.01,
-    "translation_noise_std": 0.01,
-    "algorithm": "splatfacto",
-}
-
+with open("config.json") as config_file:
+    config = json.load(config_file)
 
 algorithm = config.get("algorithm", "splatfacto")
 
