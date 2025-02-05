@@ -1,5 +1,5 @@
 - [x] mask sky
-- [ ] use the perfectly cropped point clouds for training
+- [x] use the perfectly cropped point clouds for training
 - [x] do not optimize gaussian means
 - [x] not allow model to create or remove Gaussians
 - [x] enable batched optimization

@@ -11,9 +11,7 @@ LEFT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_
 RIGHT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_01/data_rect")
 POSES_FILE = os.path.join(DATASET_ROOT, "data_poses/2013_05_28_drive_0009_sync/cam0_to_world.txt")
 CALIBRATION_FILE = os.path.join(DATASET_ROOT, "calibration/perspective.txt")
-POINT_CLOUD_FILE = os.path.join(
-    DATASET_ROOT, "data_3d_semantics/train/2013_05_28_drive_0009_sync/static/0000002826_0000003034.ply"
-)
+POINT_CLOUD_FILE = "0000002826_0000003034_pruned.ply"
 OUTPUT_FILE = "./transforms.json"
 
 STARTING_FRAME = 2854
