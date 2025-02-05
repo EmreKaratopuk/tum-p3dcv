@@ -348,7 +348,9 @@ class VanillaPipeline(Pipeline):
             # TODO: what if self.target_transforms needs to be updated every time?
             with open("error-track.txt", "a") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                f.write(f"[{timestamp}] Rotation Error: {rotation_error}, Translation Error: {translation_error}\n")
+                f.write(
+                    f"[{timestamp}] Rotation Error: {rotation_error:.2f}, Translation Error: {translation_error:.2f}\n"
+                )
 
         ray_bundles, batches = self.datamanager.next_train(step, batch_size=8)
 
