@@ -2,6 +2,7 @@ import json
 import os
 import pickle
 from collections import defaultdict
+from sky_segmentation import remove_sky
 
 import numpy as np
 import torch
@@ -14,6 +15,7 @@ CALIBRATION_FILE = os.path.join(DATASET_ROOT, "calibration/perspective.txt")
 POINT_CLOUD_FILE = os.path.join(
     DATASET_ROOT, "data_3d_semantics/train/2013_05_28_drive_0009_sync/static/0000002826_0000003034.ply"
 )
+MASKS_DIR = "./masks"
 OUTPUT_FILE = "./transforms.json"
 
 STARTING_FRAME = 2854
@@ -165,14 +167,18 @@ def generate_transforms(
             adjusted_transform = rotate_camera_origin(poses[frame_id])
             adjusted_transforms.append(adjusted_transform)
 
+            file_path = os.path.join(left_images_dir, image_file)
+            mask_path, modified_image_path = remove_sky(file_path, MASKS_DIR)
+
             frame_data = {
-                "file_path": os.path.join(left_images_dir, image_file),
+                "file_path": file_path,
                 "transform_matrix": adjusted_transform,
                 **intrinsics["left"],
                 "k1": 0.0,
                 "k2": 0.0,
                 "p1": 0.0,
                 "p2": 0.0,
+                "mask_path": mask_path,
             }
             frames.append(frame_data)
             left_camera_indices.append(processed_frames)
@@ -206,14 +212,18 @@ def generate_transforms(
             total_translation_error += translation_error
             right_frames_count += 1
 
+            file_path = os.path.join(right_images_dir, image_file)
+            mask_path, modified_image_path = remove_sky(file_path, MASKS_DIR)
+
             frame_data = {
-                "file_path": os.path.join(right_images_dir, image_file),
+                "file_path": file_path,
                 "transform_matrix": noisy_transform.tolist(),
                 **intrinsics["right"],
                 "k1": 0.0,
                 "k2": 0.0,
                 "p1": 0.0,
                 "p2": 0.0,
+                "mask_path": mask_path,
             }
             frames.append(frame_data)
             processed_frames += 1
