@@ -1,6 +1,5 @@
 import subprocess
 import json
-import os
 
 # Load the configuration
 with open('config.json') as f:
