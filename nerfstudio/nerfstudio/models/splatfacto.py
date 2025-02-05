@@ -674,6 +674,11 @@ class SplatfactoModel(Model):
             gt_img = gt_img * mask
             pred_img = pred_img * mask
 
+        # Crop to bottom half of the image for loss calculation
+        h = gt_img.shape[0]
+        gt_img = gt_img[h//2:, :, :]  # Take lower half of the image
+        pred_img = pred_img[h//2:, :, :]  # Take lower half of the image
+
         Ll1 = torch.abs(gt_img - pred_img).mean()
         simloss = 1 - self.ssim(gt_img.permute(2, 0, 1)[None, ...], pred_img.permute(2, 0, 1)[None, ...])
         if self.config.use_scale_regularization and self.step % 10 == 0:
