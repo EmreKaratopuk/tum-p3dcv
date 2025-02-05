@@ -230,6 +230,8 @@ class SplatfactoModel(Model):
             }
         )
 
+        self.gauss_params["means"].requires_grad = False
+
         self.camera_optimizer: CameraOptimizer = self.config.camera_optimizer.setup(
             num_cameras=self.num_train_data,
             device="cpu",
