@@ -298,6 +298,9 @@ class VanillaPipeline(Pipeline):
             self.scale_factor = pickle.load(f)
         self.target_transforms[:, :3, -1] *= self.scale_factor
 
+        with open("error-track.txt", "w") as f:
+            f.write("Start training\n")
+
     @property
     def device(self):
         """Returns the device that the model is on."""
