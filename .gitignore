@@ -9,3 +9,4 @@ error-track.txt
 scale_factor.pkl
 runDocker.sh
 .runDocker.sh.swp
+masks/
