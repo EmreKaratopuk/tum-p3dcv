@@ -9,6 +9,11 @@ algorithm = config.get("algorithm", "splatfacto")
 # Run command based on selected algorithm
 command = ["ns-train", algorithm, "--data", ".", "--pipeline.model.camera-optimizer.mode=SO3xR3"]
 
+if config.get("tensorboard", False):
+    # Append the correct syntax for enabling tensorboard visualization
+    command.append("--vis")
+    command.append("tensorboard")
+
 # Run the convertor script
 subprocess.run(["python", "convertor.py"], check=True)
 

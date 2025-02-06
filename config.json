@@ -1,5 +1,6 @@
 {
-    "rotation_noise_std": 0.01,
-    "translation_noise_std": 0.01,
-    "algorithm": "splatfacto"
+    "rotation_noise_std": 0,
+    "translation_noise_std": 0,
+    "algorithm": "splatfacto",
+    "tensorboard": true
 }
