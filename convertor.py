@@ -172,12 +172,13 @@ def generate_transforms(
 
     processed_frames = 0
     skipped_frames = 0
-    left_camera_indices = []
+    non_trainable_indices = []
 
-    for image_file in left_image_files:
+    # Process left camera images first
+    for idx, image_file in enumerate(left_image_files):
         frame_id = int(image_file.split(".")[0])
         if STARTING_FRAME <= frame_id <= ENDING_FRAME:
-            if frame_id not in poses:
+            if frame_id not in poses or idx % 2 == 0:
                 skipped_frames += 1
                 continue
 
@@ -192,13 +193,13 @@ def generate_transforms(
                 "p2": 0.0,
             }
             frames.append(frame_data)
-            left_camera_indices.append(processed_frames)
+            non_trainable_indices.append(processed_frames)
             processed_frames += 1
 
-    for image_file in right_image_files:
+    for idx, image_file in enumerate(right_image_files):
         frame_id = int(image_file.split(".")[0])
         if STARTING_FRAME <= frame_id <= ENDING_FRAME:
-            if frame_id not in poses:
+            if frame_id not in poses or idx % 2 == 0:
                 skipped_frames += 1
                 continue
 
@@ -219,16 +220,16 @@ def generate_transforms(
             frames.append(frame_data)
             processed_frames += 1
 
-    print(f"Processed {processed_frames} frames, skipped {skipped_frames} frames due to missing poses.")
-    print(f"Number of left camera frames (non-trainable): {len(left_camera_indices)}")
-    print(f"Number of right camera frames (trainable): {processed_frames - len(left_camera_indices)}")
+    print(f"Processed {processed_frames} frames, skipped {skipped_frames} frames.")
+    print(f"Number of left camera frames (non-trainable): {len(non_trainable_indices)}")
+    print(f"Number of right camera frames (trainable): {processed_frames - len(non_trainable_indices)}")
 
     data = {
         "camera_model": "OPENCV",
         "aabb_scale": AABB_SCALE,
         "frames": frames,
         "ply_file_path": point_cloud_file,
-        "non_trainable_cameras": left_camera_indices,
+        "non_trainable_cameras": non_trainable_indices,
     }
 
     with open(output_file, "w") as f:
