@@ -99,27 +99,6 @@ def move_transform_matrix(transform_matrix, tx):
     return adjusted_matrix.tolist()
 
 
-def calculate_transform_error(target_transform, current_transform):
-    target = np.array(target_transform)
-    current = np.array(current_transform)
-    rotation_error = np.sum(np.abs(target[:3, :3] - current[:3, :3]))
-    translation_error = np.sum(np.abs(target[:3, 3] - current[:3, 3]))
-    return rotation_error, translation_error
-
-
-def skew_symmetric(v):
-    return np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
-
-
-def rodrigues(rotation_vector):
-    theta = np.linalg.norm(rotation_vector)
-    if theta < 1e-8:
-        return np.eye(3)
-    k = rotation_vector / theta
-    K = skew_symmetric(k)
-    return np.eye(3) + np.sin(theta) * K + (1 - np.cos(theta)) * (K @ K)
-
-
 def apply_fixed_error(transform_matrix, error_config):
     # Ensure transform_matrix is a NumPy array
     transform_matrix = np.array(transform_matrix)
@@ -233,15 +212,6 @@ def generate_transforms(
             }
             frames.append(frame_data)
             processed_frames += 1
-
-    if right_frames_count > 0:
-        print(
-            f"\nAverage rotation error across all right camera frames: {total_rotation_error / right_frames_count:.6f}"
-        )
-        print(
-            f"Average translation error across all right camera frames: "
-            f"{total_translation_error / right_frames_count:.6f}"
-        )
 
     with open("target_transforms.pkl", "wb") as f:
         pickle.dump(torch.tensor(adjusted_transforms), f)
