@@ -2,10 +2,8 @@ import json
 import os
 import pickle
 from collections import defaultdict
-import math
 
 import numpy as np
-import torch
 
 DATASET_ROOT = "./kitti-data"
 LEFT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_00/data_rect")
@@ -172,7 +170,6 @@ def generate_transforms(
     left_image_files = sorted(os.listdir(left_images_dir))
     right_image_files = sorted(os.listdir(right_images_dir))
 
-    adjusted_transforms = []
     processed_frames = 0
     skipped_frames = 0
     left_camera_indices = []
@@ -185,8 +182,6 @@ def generate_transforms(
                 continue
 
             adjusted_transform = rotate_camera_origin(poses[frame_id])
-            adjusted_transforms.append(adjusted_transform)
-
             frame_data = {
                 "file_path": os.path.join(left_images_dir, image_file),
                 "transform_matrix": adjusted_transform,
@@ -200,10 +195,6 @@ def generate_transforms(
             left_camera_indices.append(processed_frames)
             processed_frames += 1
 
-    total_rotation_error = 0
-    total_translation_error = 0
-    right_frames_count = 0
-
     for image_file in right_image_files:
         frame_id = int(image_file.split(".")[0])
         if STARTING_FRAME <= frame_id <= ENDING_FRAME:
@@ -213,16 +204,9 @@ def generate_transforms(
 
             adjusted_transform = move_transform_matrix(poses[frame_id], intrinsics["right"].get("tx", 0))
             adjusted_transform = rotate_camera_origin(adjusted_transform)
-            adjusted_transforms.append(adjusted_transform)
 
             # Apply the fixed error using post-multiplication
             transform_matrix = apply_fixed_error(adjusted_transform, error_config)
-
-            rotation_error, translation_error = calculate_transform_error(adjusted_transform, transform_matrix)
-            total_rotation_error += rotation_error
-            total_translation_error += translation_error
-            right_frames_count += 1
-
             frame_data = {
                 "file_path": os.path.join(right_images_dir, image_file),
                 "transform_matrix": transform_matrix.tolist(),
@@ -234,18 +218,6 @@ def generate_transforms(
             }
             frames.append(frame_data)
             processed_frames += 1
-
-    if right_frames_count > 0:
-        print(
-            f"\nAverage rotation error across all right camera frames: {total_rotation_error / right_frames_count:.6f}"
-        )
-        print(
-            f"Average translation error across all right camera frames: "
-            f"{total_translation_error / right_frames_count:.6f}"
-        )
-
-    with open("target_transforms.pkl", "wb") as f:
-        pickle.dump(torch.tensor(adjusted_transforms), f)
 
     print(f"Processed {processed_frames} frames, skipped {skipped_frames} frames due to missing poses.")
     print(f"Number of left camera frames (non-trainable): {len(left_camera_indices)}")
@@ -267,23 +239,6 @@ def main():
     intrinsics = load_intrinsics(CALIBRATION_FILE)
     poses = load_poses(POSES_FILE)
     
-    # Calculate initial error magnitudes
-    translation_magnitude = math.sqrt(
-        config['error_config']['translation']['x_cm']**2 +
-        config['error_config']['translation']['y_cm']**2 +
-        config['error_config']['translation']['z_cm']**2
-    )
-    
-    rotation_magnitude = math.sqrt(
-        config['error_config']['rotation']['x_deg']**2 +
-        config['error_config']['rotation']['y_deg']**2 +
-        config['error_config']['rotation']['z_deg']**2
-    )
-
-    with open("error-track.txt", "w") as f:
-        f.write(f"Initial Errors || Translation: {translation_magnitude:.2f} cm | Rotation: {rotation_magnitude:.2f}°\n")
-        f.write("="*50 + "\n")
-
     # Save initial errors as vectors
     initial_trans = np.array([
         config['error_config']['translation']['x_cm'],

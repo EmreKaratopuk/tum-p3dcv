@@ -27,6 +27,7 @@ from pathlib import Path
 from time import time
 from typing import Any, Dict, List, Literal, Mapping, Optional, Tuple, Type, Union, cast
 
+import numpy as np
 import torch
 import torch.distributed as dist
 import torchvision.utils as vutils
@@ -41,8 +42,6 @@ from nerfstudio.data.datamanagers.base_datamanager import DataManager, DataManag
 from nerfstudio.engine.callbacks import TrainingCallback, TrainingCallbackAttributes
 from nerfstudio.models.base_model import Model, ModelConfig
 from nerfstudio.utils import profiler
-import math
-import numpy as np
 
 
 def module_wrapper(ddp_or_model: Union[DDP, Model]) -> Model:
@@ -286,21 +285,7 @@ class VanillaPipeline(Pipeline):
             self._model = typing.cast(Model, DDP(self._model, device_ids=[local_rank], find_unused_parameters=True))
             dist.barrier(device_ids=[local_rank])
 
-        with open("target_transforms.pkl", "rb") as f:
-            self.target_transforms = pickle.load(f).to(device)
-        with open("transform_matrix.pkl", "rb") as f:
-            self.transform_matrix = pickle.load(f).to(device)
-            self.transform_matrix = torch.cat(
-                [self.transform_matrix, torch.tensor([[0, 0, 0, 1]], device=device)], dim=0
-            )
-
-        self.target_transforms = self.transform_matrix @ self.target_transforms
-
-        with open("scale_factor.pkl", "rb") as f:
-            self.scale_factor = pickle.load(f)
-        self.target_transforms[:, :3, -1] *= self.scale_factor
-
-        with open("error-track.txt", "a") as f:  # Changed to append mode
+        with open("error-track.txt", "w") as f:
             f.write("Start training\n")
         self.loss_history: List[float] = []
 
@@ -318,7 +303,7 @@ class VanillaPipeline(Pipeline):
         Args:
             step: current iteration step to update sampler if using DDP (distributed)
         """
-        ray_bundles, batches = self.datamanager.next_train(step, batch_size=4)
+        ray_bundles, batches = self.datamanager.next_train(step, batch_size=1)
 
         model_outputs_list = []
         metrics_dict_list = []
@@ -335,10 +320,6 @@ class VanillaPipeline(Pipeline):
         current_total_loss = torch.stack([loss_dict["main_loss"] for loss_dict in loss_dict_list]).sum().item()
         self.loss_history.append(current_total_loss)
         if step % 10 == 0:
-            train_indices = self.datamanager.train_dataset.metadata["indices"]
-            target_transforms = self.target_transforms[train_indices]
-
-            # Load initial errors
             with open('initial_errors.pkl', 'rb') as f:
                 initial_errors = pickle.load(f)
 
@@ -347,18 +328,6 @@ class VanillaPipeline(Pipeline):
             adjustment_matrix = torch.cat(
                 [adjustment_matrix, torch.tensor([[0, 0, 0, 1]], device=adjustment_matrix.device)], dim=0
             ).to(self.device)  # [4,4]
-
-            # Apply to original poses
-            original_poses = self.datamanager.train_cameras.camera_to_worlds  # [N,3,4]
-            original_poses = torch.cat(
-                [
-                    original_poses,
-                    torch.tensor([[[0, 0, 0, 1]]], device=self.device).repeat(original_poses.shape[0], 1, 1),
-                ],
-                dim=1,
-            )  # [N,4,4]
-
-            transformed_camera_to_worlds = adjustment_matrix @ original_poses
 
             # Calculate error
             delta_trans = adjustment_matrix[:3, -1].detach().cpu().numpy()
@@ -543,9 +512,3 @@ class VanillaPipeline(Pipeline):
         model_params = self.model.get_param_groups()
         # TODO(ethan): assert that key names don't overlap
         return {**datamanager_params, **model_params}
-
-    def calculate_transform_error(self, target, current):
-        rotation_error = torch.sum(torch.abs(target[:, :3, :3] - current[:, :3, :3]))
-        translation_error = torch.sum(torch.abs(target[:, :3, 3] - current[:, :3, 3]))
-
-        return rotation_error, translation_error
