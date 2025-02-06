@@ -348,7 +348,15 @@ class Nerfstudio(DataParser):
 
         # Add non-trainable camera indices if specified in transforms.json
         if "non_trainable_cameras" in meta:
-            metadata["non_trainable_cameras"] = meta["non_trainable_cameras"]
+            if split == "train":
+                # For training split, only include non-trainable cameras that are in the training set
+                metadata["non_trainable_cameras"] = [
+                    i for i in range(len(indices)) 
+                    if indices[i] in meta["non_trainable_cameras"]
+                ]
+            else:
+                # For evaluation splits, all cameras are non-trainable
+                metadata["non_trainable_cameras"] = list(range(len(indices)))
 
         # Add indices to metadata
         metadata["indices"] = indices

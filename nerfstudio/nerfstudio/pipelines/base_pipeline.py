@@ -316,7 +316,7 @@ class VanillaPipeline(Pipeline):
         Args:
             step: current iteration step to update sampler if using DDP (distributed)
         """
-        ray_bundles, batches = self.datamanager.next_train(step, batch_size=4)
+        ray_bundles, batches = self.datamanager.next_train(step, batch_size=1)
 
         model_outputs_list = []
         metrics_dict_list = []
