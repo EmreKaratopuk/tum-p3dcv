@@ -321,6 +321,20 @@ class VanillaPipeline(Pipeline):
         Args:
             step: current iteration step to update sampler if using DDP (distributed)
         """
+        ray_bundles, batches = self.datamanager.next_train(step, batch_size=1)
+
+        model_outputs_list = []
+        metrics_dict_list = []
+        loss_dict_list = []
+        for ray_bundle, batch in zip(ray_bundles, batches):
+            model_outputs = self._model(ray_bundle)  # train distributed data parallel model if world_size > 1
+            metrics_dict = self.model.get_metrics_dict(model_outputs, batch)
+            loss_dict = self.model.get_loss_dict(model_outputs, batch, metrics_dict)
+
+            model_outputs_list.append(model_outputs)
+            metrics_dict_list.append(metrics_dict)
+            loss_dict_list.append(loss_dict)
+
         if step % 10 == 0:
             train_indices = self.datamanager.train_dataset.metadata["indices"]
             target_transforms = self.target_transforms[train_indices]
@@ -349,22 +363,10 @@ class VanillaPipeline(Pipeline):
             with open("error-track.txt", "a") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 f.write(
-                    f"[{timestamp}] Rotation Error: {rotation_error:.2f}, Translation Error: {translation_error:.2f}\n"
+                    f"[{timestamp}] Rotation Error: {rotation_error:.2f} "
+                    f"Translation Error: {translation_error:.2f} "
+                    f"Loss: {loss_dict_list[0]['main_loss'].item():.2f}\n"
                 )
-
-        ray_bundles, batches = self.datamanager.next_train(step, batch_size=8)
-
-        model_outputs_list = []
-        metrics_dict_list = []
-        loss_dict_list = []
-        for ray_bundle, batch in zip(ray_bundles, batches):
-            model_outputs = self._model(ray_bundle)  # train distributed data parallel model if world_size > 1
-            metrics_dict = self.model.get_metrics_dict(model_outputs, batch)
-            loss_dict = self.model.get_loss_dict(model_outputs, batch, metrics_dict)
-
-            model_outputs_list.append(model_outputs)
-            metrics_dict_list.append(metrics_dict)
-            loss_dict_list.append(loss_dict)
 
         return model_outputs_list, loss_dict_list, metrics_dict_list
 
