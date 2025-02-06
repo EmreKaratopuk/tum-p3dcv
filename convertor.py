@@ -178,10 +178,6 @@ def generate_transforms(
             left_camera_indices.append(processed_frames)
             processed_frames += 1
 
-    total_rotation_error = 0
-    total_translation_error = 0
-    right_frames_count = 0
-
     for image_file in right_image_files:
         frame_id = int(image_file.split(".")[0])
         if STARTING_FRAME <= frame_id <= ENDING_FRAME:
@@ -195,11 +191,6 @@ def generate_transforms(
 
             # Apply the fixed error using post-multiplication
             transform_matrix = apply_fixed_error(adjusted_transform, error_config)
-
-            rotation_error, translation_error = calculate_transform_error(adjusted_transform, transform_matrix)
-            total_rotation_error += rotation_error
-            total_translation_error += translation_error
-            right_frames_count += 1
 
             frame_data = {
                 "file_path": os.path.join(right_images_dir, image_file),
