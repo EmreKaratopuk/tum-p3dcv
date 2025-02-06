@@ -42,6 +42,7 @@ from nerfstudio.engine.callbacks import TrainingCallback, TrainingCallbackAttrib
 from nerfstudio.models.base_model import Model, ModelConfig
 from nerfstudio.utils import profiler
 import math
+import numpy as np
 
 
 def module_wrapper(ddp_or_model: Union[DDP, Model]) -> Model:
@@ -299,7 +300,7 @@ class VanillaPipeline(Pipeline):
             self.scale_factor = pickle.load(f)
         self.target_transforms[:, :3, -1] *= self.scale_factor
 
-        with open("error-track.txt", "w") as f:
+        with open("error-track.txt", "a") as f:  # Changed to append mode
             f.write("Start training\n")
         self.loss_history: List[float] = []
 
@@ -337,11 +338,17 @@ class VanillaPipeline(Pipeline):
             train_indices = self.datamanager.train_dataset.metadata["indices"]
             target_transforms = self.target_transforms[train_indices]
 
+            # Load initial errors
+            with open('initial_errors.pkl', 'rb') as f:
+                initial_errors = pickle.load(f)
+
+            # Get optimizer adjustments
             adjustment_matrix = self.model.camera_optimizer(torch.tensor([0]))[0]  # [3,4]
             adjustment_matrix = torch.cat(
                 [adjustment_matrix, torch.tensor([[0, 0, 0, 1]], device=adjustment_matrix.device)], dim=0
             ).to(self.device)  # [4,4]
 
+            # Apply to original poses
             original_poses = self.datamanager.train_cameras.camera_to_worlds  # [N,3,4]
             original_poses = torch.cat(
                 [
@@ -353,15 +360,24 @@ class VanillaPipeline(Pipeline):
 
             transformed_camera_to_worlds = adjustment_matrix @ original_poses
 
-            rotation_error, translation_error = self.calculate_transform_error(
-                target_transforms, transformed_camera_to_worlds
-            )
+            # Calculate error
+            delta_trans = adjustment_matrix[:3, -1].detach().cpu().numpy()
+            delta_rot = adjustment_matrix[:3, :3].detach().cpu().numpy() - np.eye(3)
+
+            # Calculate total error
+            total_trans = initial_errors['translation'] + delta_trans
+            total_rot = initial_errors['rotation'] + delta_rot
+
+            # Convert to human-readable format
+            trans_error_cm = np.linalg.norm(total_trans) * 100
+            rot_error_deg = np.linalg.norm(total_rot) * (180/np.pi)
 
             with open("error-track.txt", "a") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 f.write(
-                    f"[{timestamp}] Rotation Error: {rotation_error:.3f} "
-                    f"Translation Error: {translation_error:.3f} "
+                    f"[{timestamp}] Current Errors || "
+                    f"Translation: {trans_error_cm:.2f} cm | "
+                    f"Rotation: {rot_error_deg:.2f}° | "
                     f"Loss: {sum(self.loss_history) / len(self.loss_history):.3f}\n"
                 )
                 self.loss_history = []

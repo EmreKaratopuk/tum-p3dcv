@@ -2,6 +2,7 @@ import json
 import os
 import pickle
 from collections import defaultdict
+import math
 
 import numpy as np
 import torch
@@ -265,6 +266,43 @@ def generate_transforms(
 def main():
     intrinsics = load_intrinsics(CALIBRATION_FILE)
     poses = load_poses(POSES_FILE)
+    
+    # Calculate initial error magnitudes
+    translation_magnitude = math.sqrt(
+        config['error_config']['translation']['x_cm']**2 +
+        config['error_config']['translation']['y_cm']**2 +
+        config['error_config']['translation']['z_cm']**2
+    )
+    
+    rotation_magnitude = math.sqrt(
+        config['error_config']['rotation']['x_deg']**2 +
+        config['error_config']['rotation']['y_deg']**2 +
+        config['error_config']['rotation']['z_deg']**2
+    )
+
+    with open("error-track.txt", "w") as f:
+        f.write(f"Initial Errors || Translation: {translation_magnitude:.2f} cm | Rotation: {rotation_magnitude:.2f}°\n")
+        f.write("="*50 + "\n")
+
+    # Save initial errors as vectors
+    initial_trans = np.array([
+        config['error_config']['translation']['x_cm'],
+        config['error_config']['translation']['y_cm'],
+        config['error_config']['translation']['z_cm']
+    ]) / 100  # Convert cm to meters
+    
+    initial_rot = np.radians([
+        config['error_config']['rotation']['x_deg'],
+        config['error_config']['rotation']['y_deg'],
+        config['error_config']['rotation']['z_deg']
+    ])
+    
+    with open('initial_errors.pkl', 'wb') as f:
+        pickle.dump({
+            'translation': initial_trans,
+            'rotation': initial_rot
+        }, f)
+
     generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, POINT_CLOUD_FILE, OUTPUT_FILE)
     print(f"Transforms.json generated at {OUTPUT_FILE}\n")
 
