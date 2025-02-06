@@ -525,7 +525,16 @@ class VanillaPipeline(Pipeline):
         return {**datamanager_params, **model_params}
 
     def calculate_transform_error(self, target, current):
-        rotation_error = torch.sum(torch.abs(target[:, :3, :3] - current[:, :3, :3]))
-        translation_error = torch.sum(torch.abs(target[:, :3, 3] - current[:, :3, 3]))
+        # Calculate relative rotation matrix
+        R_target = target[-1, :3, :3]
+        R_current = current[-1, :3, :3]
+        R_relative = R_target @ R_current.transpose(0, 1)
 
-        return rotation_error, translation_error
+        # Calculate rotation angle in degrees
+        # Using: theta = arccos((trace(R) - 1) / 2)
+        rotation_error = torch.acos(torch.clamp((torch.trace(R_relative) - 1) / 2, -1.0, 1.0))
+        rotation_error = torch.rad2deg(rotation_error)
+
+        # Calculate translation error in centimeters
+        translation_error = torch.linalg.norm(target[-1, :3, 3] - current[-1, :3, 3]) * 100
+        return rotation_error.item(), translation_error.item()
