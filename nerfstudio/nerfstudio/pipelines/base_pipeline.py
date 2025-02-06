@@ -27,6 +27,7 @@ from pathlib import Path
 from time import time
 from typing import Any, Dict, List, Literal, Mapping, Optional, Tuple, Type, Union, cast
 
+import logging
 import torch
 import torch.distributed as dist
 import torchvision.utils as vutils
@@ -42,6 +43,8 @@ from nerfstudio.engine.callbacks import TrainingCallback, TrainingCallbackAttrib
 from nerfstudio.models.base_model import Model, ModelConfig
 from nerfstudio.utils import profiler
 
+logging.basicConfig(filename='training_transformations.log', level=logging.INFO,
+                    format='%(asctime)s - Step: %(message)s')
 
 def module_wrapper(ddp_or_model: Union[DDP, Model]) -> Model:
     """
@@ -330,7 +333,7 @@ class VanillaPipeline(Pipeline):
                 [adjustment_matrix, torch.tensor([[0, 0, 0, 1]], device=adjustment_matrix.device)], dim=0
             ).to(self.device)  # [4,4]
 
-            original_poses = self.datamanager.train_cameras.camera_to_worlds  # [N,3,4]
+            original_poses = self.datamanager.train_dataset.cameras.camera_to_worlds.to(self.device)  # [N,3,4]
             original_poses = torch.cat(
                 [
                     original_poses,
@@ -340,6 +343,19 @@ class VanillaPipeline(Pipeline):
             )  # [N,4,4]
 
             transformed_camera_to_worlds = adjustment_matrix @ original_poses
+
+            # Log only the first frame of the right camera
+            first_right_frame_transform = transformed_camera_to_worlds[0]
+            logging.info(f"{step} - First Right Frame Transform: {first_right_frame_transform}")
+
+            # Configure logging to write to a new file for the 10th frame
+            logging.basicConfig(filename='right_camera_10th_frame.log', level=logging.INFO,
+                                format='%(asctime)s - Step: %(message)s')
+
+            # Log the 10th frame of the right camera
+            if len(transformed_camera_to_worlds) > 9:
+                tenth_right_frame_transform = transformed_camera_to_worlds[9]
+                logging.info(f"{step} - 10th Right Frame Transform: {tenth_right_frame_transform}")
 
             rotation_error, translation_error = self.calculate_transform_error(
                 target_transforms, transformed_camera_to_worlds
@@ -352,7 +368,7 @@ class VanillaPipeline(Pipeline):
                     f"[{timestamp}] Rotation Error: {rotation_error:.2f}, Translation Error: {translation_error:.2f}\n"
                 )
 
-        ray_bundles, batches = self.datamanager.next_train(step, batch_size=8)
+        ray_bundles, batches = self.datamanager.next_train(step, batch_size=4)
 
         model_outputs_list = []
         metrics_dict_list = []
