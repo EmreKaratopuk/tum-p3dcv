@@ -1,5 +1,15 @@
 {
-    "rotation_noise_std": 0.01,
-    "translation_noise_std": 0.01,
+    "error_config": {
+        "translation": {
+            "x_cm": 50,
+            "y_cm": 50,
+            "z_cm": 50
+        },
+        "rotation": {
+            "x_deg": 5,
+            "y_deg": 5,
+            "z_deg": 5
+        }
+    },
     "algorithm": "splatfacto"
 }

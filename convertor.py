@@ -21,12 +21,7 @@ AABB_SCALE = 16
 with open("config.json") as config_file:
     config = json.load(config_file)
 
-rotation_noise_std = config["rotation_noise_std"]
-translation_noise_std = config["translation_noise_std"]
-
-print(f"rotation noise std: {rotation_noise_std}")
-print(f"translation noise std: {translation_noise_std}")
-
+error_config = config['error_config']
 
 def load_intrinsics(calibration_file: str) -> dict[str, dict[str, float]]:
     intrinsics = defaultdict(dict)
@@ -125,15 +120,43 @@ def rodrigues(rotation_vector):
     return np.eye(3) + np.sin(theta) * K + (1 - np.cos(theta)) * (K @ K)
 
 
-def generate_pose_noise():
-    # Generate a small valid rotation using a rotation vector
-    rotation_vector = np.random.normal(0, rotation_noise_std, size=(3,))
-    rotation_noise_matrix = rodrigues(rotation_vector)
-    translation_noise = np.random.normal(0, translation_noise_std, size=(3,))
-    noise_matrix = np.eye(4)
-    noise_matrix[:3, :3] = rotation_noise_matrix
-    noise_matrix[:3, 3] = translation_noise
-    return noise_matrix, rotation_vector, translation_noise
+def apply_fixed_error(transform_matrix, error_config):
+    # Ensure transform_matrix is a NumPy array
+    transform_matrix = np.array(transform_matrix)
+    
+    # Convert cm to meters and degrees to radians
+    translation_error = np.array([
+        error_config['translation']['x_cm'] / 100,
+        error_config['translation']['y_cm'] / 100,
+        error_config['translation']['z_cm'] / 100
+    ])
+    
+    rotation_error = np.radians([
+        error_config['rotation']['x_deg'],
+        error_config['rotation']['y_deg'],
+        error_config['rotation']['z_deg']
+    ])
+    
+    # Create rotation matrix from Euler angles
+    R_x = np.array([[1, 0, 0],
+                   [0, np.cos(rotation_error[0]), -np.sin(rotation_error[0])],
+                   [0, np.sin(rotation_error[0]), np.cos(rotation_error[0])]])
+    
+    R_y = np.array([[np.cos(rotation_error[1]), 0, np.sin(rotation_error[1])],
+                   [0, 1, 0],
+                   [-np.sin(rotation_error[1]), 0, np.cos(rotation_error[1])]])
+    
+    R_z = np.array([[np.cos(rotation_error[2]), -np.sin(rotation_error[2]), 0],
+                   [np.sin(rotation_error[2]), np.cos(rotation_error[2]), 0],
+                   [0, 0, 1]])
+    
+    rotation_matrix = R_z @ R_y @ R_x
+    
+    # Apply translation and rotation to transform matrix
+    transform_matrix[:3, 3] += translation_error
+    transform_matrix[:3, :3] = rotation_matrix @ transform_matrix[:3, :3]
+    
+    return transform_matrix
 
 
 def generate_transforms(
@@ -176,11 +199,6 @@ def generate_transforms(
             left_camera_indices.append(processed_frames)
             processed_frames += 1
 
-    # Generate a single noise transformation that will be applied to all right camera frames
-    right_camera_noise, right_camera_rotation_vector, right_camera_translation_noise = generate_pose_noise()
-    print(f"Initial right camera rotation vector: {right_camera_rotation_vector}")
-    print(f"Initial right camera translation noise: {right_camera_translation_noise}")
-
     total_rotation_error = 0
     total_translation_error = 0
     right_frames_count = 0
@@ -196,17 +214,17 @@ def generate_transforms(
             adjusted_transform = rotate_camera_origin(adjusted_transform)
             adjusted_transforms.append(adjusted_transform)
 
-            # Apply the noise using post-multiplication
-            noisy_transform = np.array(adjusted_transform) @ right_camera_noise
+            # Apply the fixed error using post-multiplication
+            transform_matrix = apply_fixed_error(adjusted_transform, error_config)
 
-            rotation_error, translation_error = calculate_transform_error(adjusted_transform, noisy_transform)
+            rotation_error, translation_error = calculate_transform_error(adjusted_transform, transform_matrix)
             total_rotation_error += rotation_error
             total_translation_error += translation_error
             right_frames_count += 1
 
             frame_data = {
                 "file_path": os.path.join(right_images_dir, image_file),
-                "transform_matrix": noisy_transform.tolist(),
+                "transform_matrix": transform_matrix.tolist(),
                 **intrinsics["right"],
                 "k1": 0.0,
                 "k2": 0.0,

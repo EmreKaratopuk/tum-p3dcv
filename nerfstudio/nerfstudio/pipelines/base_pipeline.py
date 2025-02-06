@@ -41,6 +41,7 @@ from nerfstudio.data.datamanagers.base_datamanager import DataManager, DataManag
 from nerfstudio.engine.callbacks import TrainingCallback, TrainingCallbackAttributes
 from nerfstudio.models.base_model import Model, ModelConfig
 from nerfstudio.utils import profiler
+import math
 
 
 def module_wrapper(ddp_or_model: Union[DDP, Model]) -> Model:
@@ -307,12 +308,6 @@ class VanillaPipeline(Pipeline):
         """Returns the device that the model is on."""
         return self.model.device
 
-    def calculate_transform_error(self, target, current):
-        rotation_error = torch.sum(torch.abs(target[:, :3, :3] - current[:, :3, :3]))
-        translation_error = torch.sum(torch.abs(target[:, :3, 3] - current[:, :3, 3]))
-
-        return rotation_error, translation_error
-
     @profiler.time_function
     def get_train_loss_dict(self, step: int):
         """This function gets your training loss dict. This will be responsible for
@@ -532,3 +527,9 @@ class VanillaPipeline(Pipeline):
         model_params = self.model.get_param_groups()
         # TODO(ethan): assert that key names don't overlap
         return {**datamanager_params, **model_params}
+
+    def calculate_transform_error(self, target, current):
+        rotation_error = torch.sum(torch.abs(target[:, :3, :3] - current[:, :3, :3]))
+        translation_error = torch.sum(torch.abs(target[:, :3, 3] - current[:, :3, 3]))
+
+        return rotation_error, translation_error
