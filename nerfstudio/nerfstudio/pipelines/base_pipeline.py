@@ -300,6 +300,7 @@ class VanillaPipeline(Pipeline):
 
         with open("error-track.txt", "w") as f:
             f.write("Start training\n")
+        self.loss_history: List[float] = []
 
     @property
     def device(self):
@@ -321,7 +322,7 @@ class VanillaPipeline(Pipeline):
         Args:
             step: current iteration step to update sampler if using DDP (distributed)
         """
-        ray_bundles, batches = self.datamanager.next_train(step, batch_size=1)
+        ray_bundles, batches = self.datamanager.next_train(step, batch_size=4)
 
         model_outputs_list = []
         metrics_dict_list = []
@@ -335,6 +336,8 @@ class VanillaPipeline(Pipeline):
             metrics_dict_list.append(metrics_dict)
             loss_dict_list.append(loss_dict)
 
+        current_total_loss = torch.stack([loss_dict["main_loss"] for loss_dict in loss_dict_list]).sum().item()
+        self.loss_history.append(current_total_loss)
         if step % 10 == 0:
             train_indices = self.datamanager.train_dataset.metadata["indices"]
             target_transforms = self.target_transforms[train_indices]
@@ -359,14 +362,14 @@ class VanillaPipeline(Pipeline):
                 target_transforms, transformed_camera_to_worlds
             )
 
-            # TODO: what if self.target_transforms needs to be updated every time?
             with open("error-track.txt", "a") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 f.write(
-                    f"[{timestamp}] Rotation Error: {rotation_error:.2f} "
-                    f"Translation Error: {translation_error:.2f} "
-                    f"Loss: {loss_dict_list[0]['main_loss'].item():.2f}\n"
+                    f"[{timestamp}] Rotation Error: {rotation_error:.3f} "
+                    f"Translation Error: {translation_error:.3f} "
+                    f"Loss: {sum(self.loss_history) / len(self.loss_history):.3f}\n"
                 )
+                self.loss_history = []
 
         return model_outputs_list, loss_dict_list, metrics_dict_list
 
