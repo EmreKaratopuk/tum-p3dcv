@@ -41,7 +41,6 @@ from nerfstudio.data.datamanagers.base_datamanager import DataManager, DataManag
 from nerfstudio.engine.callbacks import TrainingCallback, TrainingCallbackAttributes
 from nerfstudio.models.base_model import Model, ModelConfig
 from nerfstudio.utils import profiler
-import math
 
 
 def module_wrapper(ddp_or_model: Union[DDP, Model]) -> Model:
@@ -342,20 +341,17 @@ class VanillaPipeline(Pipeline):
                 [adjustment_matrix, torch.tensor([[0, 0, 0, 1]], device=adjustment_matrix.device)], dim=0
             ).to(self.device)  # [4,4]
 
-            original_poses = self.datamanager.train_cameras.camera_to_worlds  # [N,3,4]
-            original_poses = torch.cat(
+            current_poses = self.datamanager.train_cameras.camera_to_worlds  # [N,3,4]
+            current_poses = torch.cat(
                 [
-                    original_poses,
-                    torch.tensor([[[0, 0, 0, 1]]], device=self.device).repeat(original_poses.shape[0], 1, 1),
+                    current_poses,
+                    torch.tensor([[[0, 0, 0, 1]]], device=self.device).repeat(current_poses.shape[0], 1, 1),
                 ],
                 dim=1,
             )  # [N,4,4]
 
-            transformed_camera_to_worlds = adjustment_matrix @ original_poses
-
-            rotation_error, translation_error = self.calculate_transform_error(
-                target_transforms, transformed_camera_to_worlds
-            )
+            current_adjusted = adjustment_matrix @ current_poses
+            rotation_error, translation_error = self.calculate_transform_error(target_transforms, current_adjusted)
 
             with open("error-track.txt", "a") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
