@@ -544,6 +544,8 @@ class VanillaPipeline(Pipeline):
     def calculate_transform_error(self, target, current):
         inverse_T = torch.linalg.inv(self.transform_matrix)
 
+        idx = -25
+
         # First undo the scaling on the translation component only
         target_unscaled = target.clone()
         target_unscaled[:, :3, -1] /= self.scale_factor
@@ -556,13 +558,13 @@ class VanillaPipeline(Pipeline):
         current_recovered = inverse_T @ current_unscaled
 
         # Now proceed with error calculation using target_original
-        R_target = target_original[-1, :3, :3]
-        R_current = current_recovered[-1, :3, :3]
+        R_target = target_original[idx, :3, :3]
+        R_current = current_recovered[idx, :3, :3]
         R_relative = R_target @ R_current.transpose(0, 1)
 
         rotation_error = torch.acos(torch.clamp((torch.trace(R_relative) - 1) / 2, -1.0, 1.0))
         rotation_error = torch.rad2deg(rotation_error)
 
-        translation_error = torch.linalg.norm(target_original[-1, :3, 3] - current_recovered[-1, :3, 3]) * 100
+        translation_error = torch.linalg.norm(target_original[idx, :3, 3] - current_recovered[idx, :3, 3]) * 100
         # translation_error = torch.linalg.norm(target[-1, :3, 3] - current[-1, :3, 3]) * 100
         return rotation_error.item(), translation_error.item()

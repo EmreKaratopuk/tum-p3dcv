@@ -614,26 +614,54 @@ method_configs["splatfacto"] = TrainerConfig(
         },
         "features_dc": {
             "optimizer": AdamOptimizerConfig(lr=0.0025, eps=1e-15),
-            "scheduler": None,
+            "scheduler": ExponentialDecaySchedulerConfig(
+                lr_final=0.0025,
+                max_steps=30000,
+                warmup_steps=100,
+                lr_pre_warmup=0,
+            ),
         },
         "features_rest": {
             "optimizer": AdamOptimizerConfig(lr=0.0025 / 20, eps=1e-15),
-            "scheduler": None,
+            "scheduler": ExponentialDecaySchedulerConfig(
+                lr_final=0.0025 / 20,
+                max_steps=30000,
+                warmup_steps=100,
+                lr_pre_warmup=0,
+            ),
         },
         "opacities": {
             "optimizer": AdamOptimizerConfig(lr=0.05, eps=1e-15),
-            "scheduler": None,
+            "scheduler": ExponentialDecaySchedulerConfig(
+                lr_final=0.05,
+                max_steps=30000,
+                warmup_steps=100,
+                lr_pre_warmup=0,
+            ),
         },
         "scales": {
             "optimizer": AdamOptimizerConfig(lr=0.005, eps=1e-15),
-            "scheduler": None,
+            "scheduler": ExponentialDecaySchedulerConfig(
+                lr_final=0.005,
+                max_steps=30000,
+                warmup_steps=100,
+                lr_pre_warmup=0,
+            ),
         },
-        "quats": {"optimizer": AdamOptimizerConfig(lr=0.001, eps=1e-15), "scheduler": None},
+        "quats": {
+            "optimizer": AdamOptimizerConfig(lr=0.001, eps=1e-15),
+            "scheduler": ExponentialDecaySchedulerConfig(
+                lr_final=0.001,
+                max_steps=30000,
+                warmup_steps=100,
+                lr_pre_warmup=0,
+            ),
+        },
         "camera_opt_position": {
             "optimizer": AdamOptimizerConfig(lr=5e-3, eps=1e-15),
             "scheduler": ExponentialDecaySchedulerConfig(
-                lr_final=5e-4,  # decay by 0.1 times the initial value
-                max_steps=10000,
+                lr_final=1e-4,  # decay by 0.1 times the initial value
+                max_steps=1500,
                 warmup_steps=0,
             ),
         },
@@ -641,7 +669,7 @@ method_configs["splatfacto"] = TrainerConfig(
             "optimizer": AdamOptimizerConfig(lr=1e-4, eps=1e-15),
             "scheduler": ExponentialDecaySchedulerConfig(
                 lr_final=1e-5,  # decay by 0.1 times the initial value
-                max_steps=10000,
+                max_steps=15000,
                 warmup_steps=0,
             ),
         },
