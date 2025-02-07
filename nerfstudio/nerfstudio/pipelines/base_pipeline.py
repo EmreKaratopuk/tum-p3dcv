@@ -356,8 +356,8 @@ class VanillaPipeline(Pipeline):
             with open("error-track.txt", "a") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 f.write(
-                    f"[{timestamp}] Rotation Error: {rotation_error:.3f} "
-                    f"Translation Error: {translation_error:.3f} "
+                    f"[{timestamp}] Rotation Error: {rotation_error:.3f}deg "
+                    f"Translation Error: {translation_error:.3f}cm "
                     f"Loss: {sum(self.loss_history) / len(self.loss_history):.3f}\n"
                 )
                 self.loss_history = []
@@ -525,16 +525,27 @@ class VanillaPipeline(Pipeline):
         return {**datamanager_params, **model_params}
 
     def calculate_transform_error(self, target, current):
-        # Calculate relative rotation matrix
-        R_target = target[-1, :3, :3]
-        R_current = current[-1, :3, :3]
-        R_relative = R_target @ R_current.transpose(0, 1)
+        inverse_T = torch.linalg.inv(self.transform_matrix)
 
-        # Calculate rotation angle in degrees
-        # Using: theta = arccos((trace(R) - 1) / 2)
+        # First undo the scaling on the translation component only
+        target_unscaled = target.clone()
+        target_unscaled[:, :3, -1] /= self.scale_factor
+
+        current_unscaled = current.clone()
+        current_unscaled[:, :3, -1] /= self.scale_factor
+        
+        # Then undo the transform matrix multiplication
+        target_original = inverse_T @ target_unscaled
+        current_recovered = inverse_T @ current_unscaled
+        
+        # Now proceed with error calculation using target_original
+        R_target = target_original[-1, :3, :3]
+        R_current = current_recovered[-1, :3, :3]
+        R_relative = R_target @ R_current.transpose(0, 1)
+        
         rotation_error = torch.acos(torch.clamp((torch.trace(R_relative) - 1) / 2, -1.0, 1.0))
         rotation_error = torch.rad2deg(rotation_error)
-
-        # Calculate translation error in centimeters
-        translation_error = torch.linalg.norm(target[-1, :3, 3] - current[-1, :3, 3]) * 100
+        
+        translation_error = torch.linalg.norm(target_original[-1, :3, 3] - current_recovered[-1, :3, 3]) * 100
+        # translation_error = torch.linalg.norm(target[-1, :3, 3] - current[-1, :3, 3]) * 100
         return rotation_error.item(), translation_error.item()

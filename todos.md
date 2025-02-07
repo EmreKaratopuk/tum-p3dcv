@@ -4,7 +4,7 @@
 - [x] not allow model to create or remove Gaussians
 - [x] enable batched optimization
 - [x] fix some cameras on the back are not optimized problem
-- [ ] bring cm errors back
+- [x] bring cm errors back
 - [ ] is everything wrongly places? because train cameras dont exactly fit?
 - [ ] track the loss flow and see what happens to it
 - [x] add 5 degrees and 50cm error on all 3 axes
