@@ -318,6 +318,14 @@ class VanillaPipeline(Pipeline):
         """
         ray_bundles, batches = self.datamanager.next_train(step, batch_size=1)
 
+        warmup_steps = 500
+
+        # Warmup phase: disable camera optimization for first 500 steps
+        if step < warmup_steps:
+            self.model.camera_optimizer.pose_adjustment.requires_grad_(False)
+        else:
+            self.model.camera_optimizer.pose_adjustment.requires_grad_(True)
+
         model_outputs_list = []
         metrics_dict_list = []
         loss_dict_list = []
@@ -325,6 +333,10 @@ class VanillaPipeline(Pipeline):
             model_outputs = self._model(ray_bundle)  # train distributed data parallel model if world_size > 1
             metrics_dict = self.model.get_metrics_dict(model_outputs, batch)
             loss_dict = self.model.get_loss_dict(model_outputs, batch, metrics_dict)
+
+            # Remove camera_opt_regularizer during warmup
+            if step < warmup_steps:
+                loss_dict.pop("camera_opt_regularizer", None)
 
             model_outputs_list.append(model_outputs)
             metrics_dict_list.append(metrics_dict)

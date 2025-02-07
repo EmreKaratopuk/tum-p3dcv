@@ -4,13 +4,14 @@
 - [x] not allow model to create or remove Gaussians
 - [x] enable batched optimization
 - [x] fix some cameras on the back are not optimized problem
-- [x] bring cm errors back
 - [ ] is everything wrongly places? because train cameras dont exactly fit?
 - [ ] track the loss flow and see what happens to it
 - [x] add 5 degrees and 50cm error on all 3 axes
 - [x] use cm and degrees in error tracking file
+- [x] bring cm errors back
 - [ ] add NN for gaussians
 - [x] skip 1 out of 2 frames? ( results in 40 frames for each sensor)
+- [x] warmup for 500 steps before camera optimization
 - [ ] add errors to the left camera as well?
 - [ ] check if more data on point clouds exist in kitti dataset
 - [ ] fish eye camera?
