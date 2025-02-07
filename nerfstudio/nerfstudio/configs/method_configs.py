@@ -629,10 +629,20 @@ method_configs["splatfacto"] = TrainerConfig(
             "scheduler": None,
         },
         "quats": {"optimizer": AdamOptimizerConfig(lr=0.001, eps=1e-15), "scheduler": None},
-        "camera_opt": {
+        "camera_opt_position": {
+            "optimizer": AdamOptimizerConfig(lr=5e-3, eps=1e-15),
+            "scheduler": ExponentialDecaySchedulerConfig(
+                lr_final=5e-4,  # decay by 0.1 times the initial value
+                max_steps=10000,
+                warmup_steps=0,
+            ),
+        },
+        "camera_opt_rotation": {
             "optimizer": AdamOptimizerConfig(lr=1e-4, eps=1e-15),
             "scheduler": ExponentialDecaySchedulerConfig(
-                lr_final=5e-7, max_steps=30000, warmup_steps=1000, lr_pre_warmup=0
+                lr_final=1e-5,  # decay by 0.1 times the initial value
+                max_steps=10000,
+                warmup_steps=0,
             ),
         },
         "bilateral_grid": {
@@ -689,8 +699,14 @@ method_configs["splatfacto-big"] = TrainerConfig(
             "scheduler": None,
         },
         "quats": {"optimizer": AdamOptimizerConfig(lr=0.001, eps=1e-15), "scheduler": None},
-        "camera_opt": {
+        "camera_opt_position": {
             "optimizer": AdamOptimizerConfig(lr=1e-4, eps=1e-15),
+            "scheduler": ExponentialDecaySchedulerConfig(
+                lr_final=5e-7, max_steps=30000, warmup_steps=1000, lr_pre_warmup=0
+            ),
+        },
+        "camera_opt_rotation": {
+            "optimizer": AdamOptimizerConfig(lr=5e-6, eps=1e-15),
             "scheduler": ExponentialDecaySchedulerConfig(
                 lr_final=5e-7, max_steps=30000, warmup_steps=1000, lr_pre_warmup=0
             ),
@@ -750,8 +766,14 @@ method_configs["splatfacto-mcmc"] = TrainerConfig(
             "scheduler": None,
         },
         "quats": {"optimizer": AdamOptimizerConfig(lr=0.001, eps=1e-15), "scheduler": None},
-        "camera_opt": {
+        "camera_opt_position": {
             "optimizer": AdamOptimizerConfig(lr=1e-4, eps=1e-15),
+            "scheduler": ExponentialDecaySchedulerConfig(
+                lr_final=5e-7, max_steps=30000, warmup_steps=1000, lr_pre_warmup=0
+            ),
+        },
+        "camera_opt_rotation": {
+            "optimizer": AdamOptimizerConfig(lr=5e-6, eps=1e-15),
             "scheduler": ExponentialDecaySchedulerConfig(
                 lr_final=5e-7, max_steps=30000, warmup_steps=1000, lr_pre_warmup=0
             ),

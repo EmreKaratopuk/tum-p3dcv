@@ -203,12 +203,11 @@ class CameraOptimizer(nn.Module):
 
     def get_param_groups(self, param_groups: dict) -> None:
         """Get camera optimizer parameters"""
-        camera_opt_params = list(self.parameters())
         if self.config.mode != "off":
-            assert len(camera_opt_params) > 0
-            param_groups["camera_opt"] = camera_opt_params
+            param_groups["camera_opt_position"] = [self.position_adjustment]
+            param_groups["camera_opt_rotation"] = [self.quaternion_adjustment]
         else:
-            assert len(camera_opt_params) == 0
+            assert len(list(self.parameters())) == 0
 
     @staticmethod
     def quaternion_to_rotation_matrix(quat: torch.Tensor) -> torch.Tensor:

@@ -14,7 +14,7 @@
 - [x] why camera param update on left cameras? (answer: it doesnt, no problem)
 - [ ] add NN for gaussians
 - [x] separate camera optimizers for pos and quat
-- [ ] separate learning rates for camera parameters
+- [x] separate learning rates for camera parameters
 - [ ] add errors to the left camera as well?
 
 Other:
