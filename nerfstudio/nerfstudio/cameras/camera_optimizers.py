@@ -30,7 +30,6 @@ from torch import Tensor, nn
 from typing_extensions import assert_never
 
 from nerfstudio.cameras.cameras import Cameras
-from nerfstudio.cameras.lie_groups import exp_map_SE3, exp_map_SO3xR3
 from nerfstudio.cameras.rays import RayBundle
 from nerfstudio.configs.base_config import InstantiateConfig
 from nerfstudio.engine.optimizers import OptimizerConfig
@@ -109,7 +108,11 @@ class CameraOptimizer(nn.Module):
         if self.config.mode == "off":
             pass
         elif self.config.mode in ("SO3xR3", "SE3"):
-            self.pose_adjustment = torch.nn.Parameter(torch.zeros((1, 6), device=device))
+            # Separate parameters for translation (position) and rotation (quaternion)
+            self.position_adjustment = torch.nn.Parameter(torch.zeros((1, 3), device=device))
+            self.quaternion_adjustment = torch.nn.Parameter(
+                torch.tensor([[1.0, 0.0, 0.0, 0.0]], device=device)
+            )  # Identity quaternion
         else:
             assert_never(self.config.mode)
 
@@ -126,17 +129,15 @@ class CameraOptimizer(nn.Module):
         """
         outputs = []
 
-        # Apply learned transformation delta.
-        if self.config.mode == "off":
-            pass
-        elif self.config.mode == "SO3xR3":
-            outputs.append(exp_map_SO3xR3(self.pose_adjustment))
-        elif self.config.mode == "SE3":
-            outputs.append(exp_map_SE3(self.pose_adjustment))
-        else:
-            assert_never(self.config.mode)
+        if self.config.mode in ("SO3xR3", "SE3"):
+            # Normalize quaternion and convert to rotation matrix
+            quat = torch.nn.functional.normalize(self.quaternion_adjustment, dim=-1)
+            rot_matrix = self.quaternion_to_rotation_matrix(quat)
 
-        # Return: identity if no transforms are needed, otherwise multiply transforms together.
+            # Combine rotation and translation
+            transform = torch.cat([rot_matrix, self.position_adjustment.unsqueeze(-1)], dim=-1)
+            outputs.append(transform)
+
         if len(outputs) == 0:
             # Note that using repeat() instead of tile() here would result in unnecessary copies.
             return torch.eye(4, device=self.device)[None, :3, :4].tile(indices.shape[0], 1, 1)
@@ -180,8 +181,8 @@ class CameraOptimizer(nn.Module):
         """Add regularization"""
         if self.config.mode != "off":
             loss_dict["camera_opt_regularizer"] = (
-                self.pose_adjustment[:, :3].norm(dim=-1).mean() * self.config.trans_l2_penalty
-                + self.pose_adjustment[:, 3:].norm(dim=-1).mean() * self.config.rot_l2_penalty
+                self.position_adjustment.norm(dim=-1).mean() * self.config.trans_l2_penalty
+                + self.quaternion_adjustment[:, :3].norm(dim=-1).mean() * self.config.rot_l2_penalty
             )
 
     def get_correction_matrices(self):
@@ -191,12 +192,14 @@ class CameraOptimizer(nn.Module):
     def get_metrics_dict(self, metrics_dict: dict) -> None:
         """Get camera optimizer metrics"""
         if self.config.mode != "off":
-            trans = self.pose_adjustment[:, :3].detach().norm(dim=-1)
-            rot = self.pose_adjustment[:, 3:].detach().norm(dim=-1)
+            trans = self.position_adjustment.detach().norm(dim=-1)
+            quat = torch.nn.functional.normalize(self.quaternion_adjustment.detach(), dim=-1)
+            rot_angle = 2 * torch.asin(torch.norm(quat[:, :3], dim=-1))
+
             metrics_dict["camera_opt_translation_max"] = trans.max()
             metrics_dict["camera_opt_translation_mean"] = trans.mean()
-            metrics_dict["camera_opt_rotation_mean"] = numpy.rad2deg(rot.mean().cpu())
-            metrics_dict["camera_opt_rotation_max"] = numpy.rad2deg(rot.max().cpu())
+            metrics_dict["camera_opt_rotation_mean"] = numpy.rad2deg(rot_angle.mean().cpu())
+            metrics_dict["camera_opt_rotation_max"] = numpy.rad2deg(rot_angle.max().cpu())
 
     def get_param_groups(self, param_groups: dict) -> None:
         """Get camera optimizer parameters"""
@@ -206,3 +209,22 @@ class CameraOptimizer(nn.Module):
             param_groups["camera_opt"] = camera_opt_params
         else:
             assert len(camera_opt_params) == 0
+
+    @staticmethod
+    def quaternion_to_rotation_matrix(quat: torch.Tensor) -> torch.Tensor:
+        """Convert normalized quaternion to rotation matrix"""
+        w, x, y, z = quat.unbind(-1)
+        return torch.stack(
+            [
+                1 - 2 * y * y - 2 * z * z,
+                2 * x * y - 2 * z * w,
+                2 * x * z + 2 * y * w,
+                2 * x * y + 2 * z * w,
+                1 - 2 * x * x - 2 * z * z,
+                2 * y * z - 2 * x * w,
+                2 * x * z - 2 * y * w,
+                2 * y * z + 2 * x * w,
+                1 - 2 * x * x - 2 * y * y,
+            ],
+            dim=-1,
+        ).view(quat.shape[:-1] + (3, 3))

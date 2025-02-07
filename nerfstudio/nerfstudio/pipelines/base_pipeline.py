@@ -322,9 +322,11 @@ class VanillaPipeline(Pipeline):
         if self.model.config.camera_optimizer.mode != "off":
             # Warmup phase: disable camera optimization for first 500 steps
             if step < warmup_steps:
-                self.model.camera_optimizer.pose_adjustment.requires_grad_(False)
+                self.model.camera_optimizer.position_adjustment.requires_grad_(False)
+                self.model.camera_optimizer.quaternion_adjustment.requires_grad_(False)
             else:
-                self.model.camera_optimizer.pose_adjustment.requires_grad_(True)
+                self.model.camera_optimizer.position_adjustment.requires_grad_(True)
+                self.model.camera_optimizer.quaternion_adjustment.requires_grad_(True)
 
         model_outputs_list = []
         metrics_dict_list = []
