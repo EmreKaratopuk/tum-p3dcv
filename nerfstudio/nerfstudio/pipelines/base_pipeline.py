@@ -368,8 +368,9 @@ class VanillaPipeline(Pipeline):
             with open("error-track.txt", "a") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 f.write(
-                    f"[{timestamp}] Rotation Error: {rotation_error:.3f}deg "
-                    f"Translation Error: {translation_error:.3f}cm "
+                    f"[{timestamp}] | Step: {step} | "
+                    f"Rotation Error: {rotation_error:.3f}deg | "
+                    f"Translation Error: {translation_error:.3f}cm | "
                     f"Loss: {sum(self.loss_history) / len(self.loss_history):.3f}\n"
                 )
                 self.loss_history = []
