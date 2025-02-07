@@ -109,7 +109,7 @@ class CameraOptimizer(nn.Module):
         if self.config.mode == "off":
             pass
         elif self.config.mode in ("SO3xR3", "SE3"):
-            self.pose_adjustment = torch.nn.Parameter(torch.zeros(6, device=device))
+            self.pose_adjustment = torch.nn.Parameter(torch.zeros((1, 6), device=device))
         else:
             assert_never(self.config.mode)
 
@@ -130,9 +130,9 @@ class CameraOptimizer(nn.Module):
         if self.config.mode == "off":
             pass
         elif self.config.mode == "SO3xR3":
-            outputs.append(exp_map_SO3xR3(self.pose_adjustment.unsqueeze(0)))
+            outputs.append(exp_map_SO3xR3(self.pose_adjustment))
         elif self.config.mode == "SE3":
-            outputs.append(exp_map_SE3(self.pose_adjustment.unsqueeze(0)))
+            outputs.append(exp_map_SE3(self.pose_adjustment))
         else:
             assert_never(self.config.mode)
 
@@ -180,8 +180,8 @@ class CameraOptimizer(nn.Module):
         """Add regularization"""
         if self.config.mode != "off":
             loss_dict["camera_opt_regularizer"] = (
-                self.pose_adjustment[:3].norm(dim=-1).mean() * self.config.trans_l2_penalty
-                + self.pose_adjustment[3:].norm(dim=-1).mean() * self.config.rot_l2_penalty
+                self.pose_adjustment[:, :3].norm(dim=-1).mean() * self.config.trans_l2_penalty
+                + self.pose_adjustment[:, 3:].norm(dim=-1).mean() * self.config.rot_l2_penalty
             )
 
     def get_correction_matrices(self):
@@ -191,8 +191,8 @@ class CameraOptimizer(nn.Module):
     def get_metrics_dict(self, metrics_dict: dict) -> None:
         """Get camera optimizer metrics"""
         if self.config.mode != "off":
-            trans = self.pose_adjustment[:3].detach().norm(dim=-1)
-            rot = self.pose_adjustment[3:].detach().norm(dim=-1)
+            trans = self.pose_adjustment[:, :3].detach().norm(dim=-1)
+            rot = self.pose_adjustment[:, 3:].detach().norm(dim=-1)
             metrics_dict["camera_opt_translation_max"] = trans.max()
             metrics_dict["camera_opt_translation_mean"] = trans.mean()
             metrics_dict["camera_opt_rotation_mean"] = numpy.rad2deg(rot.mean().cpu())
