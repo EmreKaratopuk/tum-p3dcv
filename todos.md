@@ -5,7 +5,7 @@
 - [x] enable batched optimization
 - [x] fix some cameras on the back are not optimized problem
 - [ ] is everything wrongly places? because train cameras dont exactly fit?
-- [ ] track the loss flow and see what happens to it
+- [x] track the loss flow and see what happens to it
 - [x] add 5 degrees and 50cm error on all 3 axes
 - [x] use cm and degrees in error tracking file
 - [x] bring cm errors back
@@ -15,3 +15,6 @@
 - [ ] add errors to the left camera as well?
 - [ ] check if more data on point clouds exist in kitti dataset
 - [ ] fish eye camera?
+- [x] does 0 initial error lead to less loss? (answer: yes)
+- [x] why camera param update on left cameras? (answer: it doesnt, no problem)
+- [ ] is paper using different loss for cameras?

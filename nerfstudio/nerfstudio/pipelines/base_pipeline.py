@@ -318,13 +318,13 @@ class VanillaPipeline(Pipeline):
         """
         ray_bundles, batches = self.datamanager.next_train(step, batch_size=1)
 
-        warmup_steps = 500
-
-        # Warmup phase: disable camera optimization for first 500 steps
-        if step < warmup_steps:
-            self.model.camera_optimizer.pose_adjustment.requires_grad_(False)
-        else:
-            self.model.camera_optimizer.pose_adjustment.requires_grad_(True)
+        warmup_steps = 0
+        if self.model.config.camera_optimizer.mode != "off":
+            # Warmup phase: disable camera optimization for first 500 steps
+            if step < warmup_steps:
+                self.model.camera_optimizer.pose_adjustment.requires_grad_(False)
+            else:
+                self.model.camera_optimizer.pose_adjustment.requires_grad_(True)
 
         model_outputs_list = []
         metrics_dict_list = []
@@ -344,36 +344,38 @@ class VanillaPipeline(Pipeline):
 
         current_total_loss = torch.stack([loss_dict["main_loss"] for loss_dict in loss_dict_list]).sum().item()
         self.loss_history.append(current_total_loss)
-        if step % 10 == 0:
-            train_indices = self.datamanager.train_dataset.metadata["indices"]
-            target_transforms = self.target_transforms[train_indices]
 
-            adjustment_matrix = self.model.camera_optimizer(torch.tensor([0]))[0]  # [3,4]
-            adjustment_matrix = torch.cat(
-                [adjustment_matrix, torch.tensor([[0, 0, 0, 1]], device=adjustment_matrix.device)], dim=0
-            ).to(self.device)  # [4,4]
+        with torch.no_grad():
+            if step % 10 == 0:
+                train_indices = self.datamanager.train_dataset.metadata["indices"]
+                target_transforms = self.target_transforms[train_indices]
 
-            current_poses = self.datamanager.train_cameras.camera_to_worlds  # [N,3,4]
-            current_poses = torch.cat(
-                [
-                    current_poses,
-                    torch.tensor([[[0, 0, 0, 1]]], device=self.device).repeat(current_poses.shape[0], 1, 1),
-                ],
-                dim=1,
-            )  # [N,4,4]
+                adjustment_matrix = self.model.camera_optimizer(torch.tensor([0]))[0]  # [3,4]
+                adjustment_matrix = torch.cat(
+                    [adjustment_matrix, torch.tensor([[0, 0, 0, 1]], device=adjustment_matrix.device)], dim=0
+                ).to(self.device)  # [4,4]
 
-            current_adjusted = adjustment_matrix @ current_poses
-            rotation_error, translation_error = self.calculate_transform_error(target_transforms, current_adjusted)
+                current_poses = self.datamanager.train_cameras.camera_to_worlds  # [N,3,4]
+                current_poses = torch.cat(
+                    [
+                        current_poses,
+                        torch.tensor([[[0, 0, 0, 1]]], device=self.device).repeat(current_poses.shape[0], 1, 1),
+                    ],
+                    dim=1,
+                )  # [N,4,4]
 
-            with open("error-track.txt", "a") as f:
-                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                f.write(
-                    f"[{timestamp}] | Step: {step} | "
-                    f"Rotation Error: {rotation_error:.3f}deg | "
-                    f"Translation Error: {translation_error:.3f}cm | "
-                    f"Loss: {sum(self.loss_history) / len(self.loss_history):.3f}\n"
-                )
-                self.loss_history = []
+                current_adjusted = adjustment_matrix @ current_poses
+                rotation_error, translation_error = self.calculate_transform_error(target_transforms, current_adjusted)
+
+                with open("error-track.txt", "a") as f:
+                    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    f.write(
+                        f"[{timestamp}] | Step: {step} | "
+                        f"Rotation Error: {rotation_error:.3f}deg | "
+                        f"Translation Error: {translation_error:.3f}cm | "
+                        f"Loss: {sum(self.loss_history) / len(self.loss_history):.3f}\n"
+                    )
+                    self.loss_history = []
 
         return model_outputs_list, loss_dict_list, metrics_dict_list
 
@@ -546,19 +548,19 @@ class VanillaPipeline(Pipeline):
 
         current_unscaled = current.clone()
         current_unscaled[:, :3, -1] /= self.scale_factor
-        
+
         # Then undo the transform matrix multiplication
         target_original = inverse_T @ target_unscaled
         current_recovered = inverse_T @ current_unscaled
-        
+
         # Now proceed with error calculation using target_original
         R_target = target_original[-1, :3, :3]
         R_current = current_recovered[-1, :3, :3]
         R_relative = R_target @ R_current.transpose(0, 1)
-        
+
         rotation_error = torch.acos(torch.clamp((torch.trace(R_relative) - 1) / 2, -1.0, 1.0))
         rotation_error = torch.rad2deg(rotation_error)
-        
+
         translation_error = torch.linalg.norm(target_original[-1, :3, 3] - current_recovered[-1, :3, 3]) * 100
         # translation_error = torch.linalg.norm(target[-1, :3, 3] - current[-1, :3, 3]) * 100
         return rotation_error.item(), translation_error.item()
