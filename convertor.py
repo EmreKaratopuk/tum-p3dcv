@@ -4,12 +4,22 @@ import pickle
 from collections import defaultdict
 
 import numpy as np
+import yaml
+
 
 DATASET_ROOT = "./kitti-data"
 LEFT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_00/data_rect")
 RIGHT_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_01/data_rect")
+
+LEFT_FISH_EYE_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_02/data_rgb")
+RIGHT_FISH_EYE_IMAGES_DIR = os.path.join(DATASET_ROOT, "data_2d_raw/2013_05_28_drive_0009_sync/image_03/data_rgb")
+
+LEFT_FISH_EYE_CALIBRATION_FILE = os.path.join(DATASET_ROOT, "calibration/image_02.yaml")
+RIGHT_FISH_EYE_CALIBRATION_FILE = os.path.join(DATASET_ROOT, "calibration/image_03.yaml")
+
 POSES_FILE = os.path.join(DATASET_ROOT, "data_poses/2013_05_28_drive_0009_sync/cam0_to_world.txt")
 CALIBRATION_FILE = os.path.join(DATASET_ROOT, "calibration/perspective.txt")
+EXTRINSICS_FILE = os.path.join(DATASET_ROOT, "calibration/calib_cam_to_pose.txt")
 POINT_CLOUD_FILE = "0000002826_0000003034_pruned.ply"
 OUTPUT_FILE = "./transforms.json"
 
@@ -76,6 +86,58 @@ def load_poses(poses_file: str) -> dict[int, list[list[float]]]:
             poses[frame_id] = matrix.tolist()
     return poses
 
+def load_extrinsics(extrinsics_file: str) -> dict[str, list[list[float]]]:
+    extrinsics = {}
+    with open(extrinsics_file, "r") as f:
+        for line in f:
+            parts = line.strip().split(':')
+            frame_id = parts[0].strip()
+            matrix_values = [float(x) for x in parts[1].strip().split()]
+            matrix = np.array(matrix_values).reshape(3, 4)
+            matrix = np.vstack([matrix, [0, 0, 0, 1]]).astype(np.float16)
+            extrinsics[frame_id] = matrix.tolist()
+    return extrinsics
+
+
+def load_fish_intrinsics(file_path):
+    with open(file_path, 'r') as file:
+        content = file.read()
+    
+    content = content.replace('%YAML:1.0', '').strip()
+    
+    data = yaml.safe_load(content)
+    
+    model_type = data.get('model_type')
+    camera_name = data.get('camera_name')
+    image_width = data.get('image_width')
+    image_height = data.get('image_height')
+    mirror_parameters = data.get('mirror_parameters', {})
+    distortion_parameters = data.get('distortion_parameters', {})
+    projection_parameters = data.get('projection_parameters', {})
+    
+    xi = mirror_parameters.get('xi')
+    k1 = distortion_parameters.get('k1')
+    k2 = distortion_parameters.get('k2')
+    p1 = distortion_parameters.get('p1')
+    p2 = distortion_parameters.get('p2')
+    gamma1 = projection_parameters.get('gamma1')
+    gamma2 = projection_parameters.get('gamma2')
+    u0 = projection_parameters.get('u0')
+    v0 = projection_parameters.get('v0')
+    
+    result = {
+        "w": data.get('image_width'),
+        "h": data.get('image_height'),
+        "fl_x": projection_parameters.get('gamma1'),
+        "fl_y": projection_parameters.get('gamma2'),
+        "cx": projection_parameters.get('u0'),
+        "cy": projection_parameters.get('v0'),
+        "k1": distortion_parameters.get('k1', 0.0),
+        "k2": distortion_parameters.get('k2', 0.0),
+        "p1": distortion_parameters.get('p1', 0.0),
+        "p2": distortion_parameters.get('p2', 0.0)
+    }
+    return result
 
 def rotate_camera_origin(transform_matrix):
     conversion = np.array(
@@ -163,12 +225,15 @@ def generate_transforms(
     right_images_dir: str,
     intrinsics: dict[str, dict[str, float]],
     poses: dict[int, list[list[float]]],
+    extrinsics: dict[int, list[list[float]]],
     point_cloud_file: str,
     output_file: str,
 ) -> None:
     frames = []
     left_image_files = sorted(os.listdir(left_images_dir))
     right_image_files = sorted(os.listdir(right_images_dir))
+    left_fish_eye_image_files = sorted(os.listdir(LEFT_FISH_EYE_IMAGES_DIR))
+    right_fish_eye_image_files = sorted(os.listdir(RIGHT_FISH_EYE_IMAGES_DIR))
 
     processed_frames = 0
     skipped_frames = 0
@@ -220,6 +285,44 @@ def generate_transforms(
             frames.append(frame_data)
             processed_frames += 1
 
+    for image_file in left_fish_eye_image_files:
+        frame_id = int(image_file.split(".")[0])
+        if STARTING_FRAME <= frame_id <= ENDING_FRAME:
+            if frame_id not in poses:
+                skipped_frames += 1
+                continue
+
+            adjusted_transform = rotate_camera_origin(poses[frame_id])
+            left_perspective_to_fish_eye = np.matmul(np.linalg.inv(extrinsics["image_00"]), extrinsics["image_02"])
+            transform = np.matmul(adjusted_transform, left_perspective_to_fish_eye)
+
+            frame_data = {
+                "file_path": os.path.join(LEFT_FISH_EYE_IMAGES_DIR, image_file),
+                "transform_matrix": transform.tolist(),
+                **load_fish_intrinsics(LEFT_FISH_EYE_CALIBRATION_FILE),
+            }
+            frames.append(frame_data)
+            processed_frames += 1
+
+    for image_file in right_fish_eye_image_files:
+        frame_id = int(image_file.split(".")[0])
+        if STARTING_FRAME <= frame_id <= ENDING_FRAME:
+            if frame_id not in poses:
+                skipped_frames += 1
+                continue
+
+            adjusted_transform = rotate_camera_origin(poses[frame_id])
+            right_perspective_to_fish_eye = np.matmul(np.linalg.inv(extrinsics["image_01"]), extrinsics["image_03"])
+            transform = np.matmul(adjusted_transform, right_perspective_to_fish_eye)
+
+            frame_data = {
+                "file_path": os.path.join(RIGHT_FISH_EYE_IMAGES_DIR, image_file),
+                "transform_matrix": transform.tolist(),
+                **load_fish_intrinsics(RIGHT_FISH_EYE_CALIBRATION_FILE),
+            }
+            frames.append(frame_data)
+            processed_frames += 1
+
     print(f"Processed {processed_frames} frames, skipped {skipped_frames} frames.")
     print(f"Number of left camera frames (non-trainable): {len(non_trainable_indices)}")
     print(f"Number of right camera frames (trainable): {processed_frames - len(non_trainable_indices)}")
@@ -239,6 +342,7 @@ def generate_transforms(
 def main():
     intrinsics = load_intrinsics(CALIBRATION_FILE)
     poses = load_poses(POSES_FILE)
+    extrinsics = load_extrinsics(EXTRINSICS_FILE)
     
     # Save initial errors as vectors
     initial_trans = np.array([
@@ -259,7 +363,7 @@ def main():
             'rotation': initial_rot
         }, f)
 
-    generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, POINT_CLOUD_FILE, OUTPUT_FILE)
+    generate_transforms(LEFT_IMAGES_DIR, RIGHT_IMAGES_DIR, intrinsics, poses, extrinsics, POINT_CLOUD_FILE, OUTPUT_FILE)
     print(f"Transforms.json generated at {OUTPUT_FILE}\n")
 
 
